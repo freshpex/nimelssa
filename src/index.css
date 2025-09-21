@@ -1,3 +1,14 @@
-@import "tailwindcss";
-@source "./*.html";
-@source "./src/**/*.html";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* NIMELSSA custom colors */
+@layer base {
+  :root {
+    --primary: 0 119 73; /* Green */
+    --secondary: 255 255 255; /* White */
+    --accent: 0 36 125; /* Blue */
+    --background: 248 250 252;
+    --text: 15 23 42;
+  }
+}

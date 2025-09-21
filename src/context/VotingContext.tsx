@@ -1,0 +1,208 @@
+import { createContext, useContext, useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase';
+import type { Position, Candidate, Vote } from '../lib/supabase';
+import type { ReactNode } from 'react';
+
+type VotingContextType = {
+  positions: Position[];
+  positionsLoading: boolean;
+  candidates: Candidate[];
+  candidatesLoading: boolean;
+  selectedPosition: Position | null;
+  selectedCandidate: Candidate | null;
+  voteCount: number;
+  amountPerVote: number;
+  totalAmount: number;
+  votes: Vote[];
+  votesLoading: boolean;
+  
+  // Actions
+  fetchPositions: () => Promise<void>;
+  fetchCandidates: (positionId?: string) => Promise<void>;
+  fetchVotes: () => Promise<void>;
+  selectPosition: (position: Position | null) => void;
+  selectCandidate: (candidate: Candidate | null) => void;
+  setVoteCount: (count: number) => void;
+  castVote: (transactionRef: string) => Promise<{ error: any }>;
+};
+
+const defaultAmountPerVote = 100; // Default amount in Naira
+
+const VotingContext = createContext<VotingContextType | undefined>(undefined);
+
+export const VotingProvider = ({ children }: { children: ReactNode }) => {
+  const [positions, setPositions] = useState<Position[]>([]);
+  const [positionsLoading, setPositionsLoading] = useState(true);
+  
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [candidatesLoading, setCandidatesLoading] = useState(true);
+  
+  const [selectedPosition, setSelectedPosition] = useState<Position | null>(null);
+  const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
+  const [voteCount, setVoteCount] = useState(1);
+  const [amountPerVote] = useState(defaultAmountPerVote);
+  
+  const [votes, setVotes] = useState<Vote[]>([]);
+  const [votesLoading, setVotesLoading] = useState(true);
+  
+  const totalAmount = voteCount * amountPerVote;
+  
+  const fetchPositions = async () => {
+    setPositionsLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('positions')
+        .select('*')
+        .order('title', { ascending: true });
+        
+      if (error) {
+        console.error('Error fetching positions:', error);
+      } else {
+        setPositions(data || []);
+      }
+    } catch (error) {
+      console.error('Error fetching positions:', error);
+    } finally {
+      setPositionsLoading(false);
+    }
+  };
+  
+  const fetchCandidates = async (positionId?: string) => {
+    setCandidatesLoading(true);
+    try {
+      let query = supabase.from('candidates').select('*');
+      
+      if (positionId) {
+        query = query.eq('position_id', positionId);
+      }
+      
+      const { data, error } = await query.order('name', { ascending: true });
+      
+      if (error) {
+        console.error('Error fetching candidates:', error);
+      } else {
+        setCandidates(data || []);
+      }
+    } catch (error) {
+      console.error('Error fetching candidates:', error);
+    } finally {
+      setCandidatesLoading(false);
+    }
+  };
+  
+  const fetchVotes = async () => {
+    setVotesLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('votes')
+        .select('*')
+        .order('created_at', { ascending: false });
+        
+      if (error) {
+        console.error('Error fetching votes:', error);
+      } else {
+        setVotes(data || []);
+      }
+    } catch (error) {
+      console.error('Error fetching votes:', error);
+    } finally {
+      setVotesLoading(false);
+    }
+  };
+  
+  const selectPosition = (position: Position | null) => {
+    setSelectedPosition(position);
+    setSelectedCandidate(null);
+    if (position) {
+      fetchCandidates(position.id);
+    }
+  };
+  
+  const selectCandidate = (candidate: Candidate | null) => {
+    setSelectedCandidate(candidate);
+  };
+  
+  const castVote = async (transactionRef: string) => {
+    if (!selectedCandidate || voteCount <= 0) {
+      return { error: 'Invalid vote data' };
+    }
+    
+    try {
+      // 1. Record the vote
+      const { error: voteError } = await supabase.from('votes').insert({
+        candidate_id: selectedCandidate.id,
+        vote_count: voteCount,
+        amount_paid: totalAmount,
+        transaction_ref: transactionRef,
+      });
+      
+      if (voteError) {
+        console.error('Error recording vote:', voteError);
+        return { error: voteError };
+      }
+      
+      // 2. Update the candidate's vote count
+      const { error: updateError } = await supabase.rpc('increment_candidate_votes', {
+        candidate_id_param: selectedCandidate.id,
+        vote_count_param: voteCount
+      });
+      
+      if (updateError) {
+        console.error('Error updating candidate votes:', updateError);
+        return { error: updateError };
+      }
+      
+      // 3. Reset the selection and refresh candidates
+      setVoteCount(1);
+      setSelectedCandidate(null);
+      
+      if (selectedPosition) {
+        await fetchCandidates(selectedPosition.id);
+      }
+      
+      return { error: null };
+    } catch (error) {
+      console.error('Error casting vote:', error);
+      return { error };
+    }
+  };
+  
+  // Initial data fetch
+  useEffect(() => {
+    fetchPositions();
+    fetchVotes();
+  }, []);
+  
+  return (
+    <VotingContext.Provider value={{
+      positions,
+      positionsLoading,
+      candidates,
+      candidatesLoading,
+      selectedPosition,
+      selectedCandidate,
+      voteCount,
+      amountPerVote,
+      totalAmount,
+      votes,
+      votesLoading,
+      fetchPositions,
+      fetchCandidates,
+      fetchVotes,
+      selectPosition,
+      selectCandidate,
+      setVoteCount,
+      castVote
+    }}>
+      {children}
+    </VotingContext.Provider>
+  );
+};
+
+export const useVoting = () => {
+  const context = useContext(VotingContext);
+  if (context === undefined) {
+    throw new Error('useVoting must be used within a VotingProvider');
+  }
+  return context;
+};

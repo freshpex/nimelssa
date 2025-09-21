@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import NimelsaLogo from './ui/NimelsaLogo';
 
 type SplashScreenProps = {
   minDisplayTime?: number;
@@ -16,57 +18,77 @@ const SplashScreen = ({ minDisplayTime = 2000 }: SplashScreenProps) => {
     return () => clearTimeout(timer);
   }, [minDisplayTime]);
 
-  if (!show) {
-    return null;
-  }
-
   return (
-    <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: '#ffffff',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 9999,
-        transition: 'opacity 0.5s',
-      }}
-    >
-      <img
-        src="/icons/icon-192x192.png"
-        alt="NIMELSSA"
-        style={{
-          width: '120px',
-          height: '120px',
-          marginBottom: '20px',
-          animation: 'pulse 1.5s infinite',
-        }}
-      />
-      <h1
-        style={{
-          color: '#007749',
-          fontFamily: 'Arial, sans-serif',
-          fontSize: '24px',
-          fontWeight: 'bold',
-        }}
-      >
-        NIMELSSA Voting
-      </h1>
-      <style>
-        {`
-          @keyframes pulse {
-            0% { transform: scale(0.95); }
-            50% { transform: scale(1.05); }
-            100% { transform: scale(0.95); }
-          }
-        `}
-      </style>
-    </div>
+    <AnimatePresence>
+      {show && (
+        <motion.div
+          initial={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.5 }}
+          className="fixed inset-0 bg-white flex flex-col items-center justify-center z-[9999]"
+        >
+          <div className="relative">
+            <motion.div
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.5 }}
+              className="absolute -inset-10 rounded-full bg-primary/5"
+            />
+            <motion.div
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.5, delay: 0.2 }}
+              className="absolute -inset-5 rounded-full bg-primary/10"
+            />
+            <motion.div
+              animate={{ 
+                scale: [1, 1.05, 1],
+                rotate: [0, 5, 0, -5, 0]
+              }}
+              transition={{
+                scale: {
+                  repeat: Infinity,
+                  duration: 2,
+                  ease: "easeInOut"
+                },
+                rotate: {
+                  repeat: Infinity,
+                  duration: 5,
+                  ease: "easeInOut"
+                }
+              }}
+            >
+              <NimelsaLogo width={150} height={150} />
+            </motion.div>
+          </div>
+          
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.5 }}
+            className="mt-8 text-center"
+          >
+            <h1 className="text-3xl font-bold text-primary mb-2">
+              NIMELSSA Voting
+            </h1>
+            <motion.div 
+              initial={{ width: 0 }}
+              animate={{ width: "100%" }}
+              transition={{ delay: 0.8, duration: 0.7 }}
+              className="h-1 bg-gradient-to-r from-primary to-accent rounded-full w-40 mx-auto mt-2"
+            />
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1 }}
+              className="text-gray-600 mt-4"
+            >
+              Nigerian Medical Laboratory Science Students' Association
+            </motion.p>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };
 

@@ -13,12 +13,21 @@ import LoginPage from './pages/LoginPage';
 import NotFoundPage from './pages/NotFoundPage';
 import { useAuth } from './context/AuthContext';
 import SplashScreen from './components/SplashScreen';
+import LoadingSpinner from './components/ui/LoadingSpinner';
+
 // Protected route wrapper
 const ProtectedRoute = ({ children }: { children: ReactElement }) => {
   const { user, loading } = useAuth();
   
   if (loading) {
-    return <div className="flex justify-center items-center min-h-screen">Loading...</div>;
+    return <>
+      <LoadingSpinner 
+          size="lg" 
+          variant="pulse" 
+          text="Loading..." 
+          className="text-center" 
+        />
+    </>;
   }
   
   if (!user || !user.role || user.role !== 'admin') {

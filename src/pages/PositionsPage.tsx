@@ -1,18 +1,44 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { FaArrowLeft } from 'react-icons/fa';
+import { FaArrowLeft, FaExclamationTriangle } from 'react-icons/fa';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
+import LoadingSpinner from '../components/ui/LoadingSpinner';
 import { useVoting } from '../context/VotingContext';
 
 const PositionsPage = () => {
   const { positions, positionsLoading, fetchPositions, selectPosition } = useVoting();
   const navigate = useNavigate();
-
+  const [fetchAttempts, setFetchAttempts] = useState(0);
+  const [fetchError, setFetchError] = useState(false);
+  const MAX_FETCH_ATTEMPTS = 3;
   useEffect(() => {
-    fetchPositions();
-  }, [fetchPositions]);
+    // Only attempt to fetch a limited number of times
+    if (fetchAttempts < MAX_FETCH_ATTEMPTS) {
+      const fetchData = async () => {
+        try {
+          await fetchPositions();
+          setFetchError(false);
+          // Reset attempts count on success
+          setFetchAttempts(0);
+        } catch (error) {
+          console.error("Failed to fetch positions:", error);
+          setFetchError(true);
+          setFetchAttempts(prev => prev + 1);
+          
+          // Add a delay between retry attempts to prevent rapid looping
+          if (fetchAttempts < MAX_FETCH_ATTEMPTS - 1) {
+            const retryDelay = 2000; // 2 seconds
+            console.log(`Will retry in ${retryDelay/1000} seconds...`);
+            await new Promise(resolve => setTimeout(resolve, retryDelay));
+          }
+        }
+      };
+      
+      fetchData();
+    }
+  }, [fetchPositions, fetchAttempts]);
 
   const handleSelectPosition = (position: any) => {
     selectPosition(position);
@@ -32,12 +58,43 @@ const PositionsPage = () => {
   const item = {
     hidden: { opacity: 0, y: 20 },
     show: { opacity: 1, y: 0 }
-  };
-
-  if (positionsLoading) {
+  };  if (positionsLoading && fetchAttempts < MAX_FETCH_ATTEMPTS) {
     return (
       <div className="flex justify-center items-center min-h-[60vh]">
-        <div className="animate-pulse-slow text-primary text-2xl">Loading positions...</div>
+        <LoadingSpinner 
+          size="lg" 
+          variant="dots" 
+          text="Loading positions..." 
+          className="text-center" 
+        />
+      </div>
+    );
+  }
+  
+  if (fetchError || fetchAttempts >= MAX_FETCH_ATTEMPTS) {
+    return (
+      <div className="flex flex-col justify-center items-center min-h-[60vh] max-w-md mx-auto text-center">
+        <motion.div 
+          initial={{ scale: 0 }}
+          animate={{ scale: 1 }}
+          transition={{ type: "spring" }}
+          className="text-yellow-500 text-5xl mb-4"
+        >
+          <FaExclamationTriangle />
+        </motion.div>
+        <h2 className="text-xl font-bold text-gray-800 mb-3">Connection Error</h2>
+        <p className="text-gray-600 mb-6">
+          We're having trouble connecting to the server. This might be due to network issues or the server may be temporarily unavailable.
+        </p>
+        <Button 
+          variant="primary"
+          onClick={() => {
+            setFetchAttempts(0);
+            setFetchError(false);
+          }}
+        >
+          Try Again
+        </Button>
       </div>
     );
   }

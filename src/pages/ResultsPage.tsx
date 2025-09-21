@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import Card from '../components/ui/Card';
+import LoadingSpinner from '../components/ui/LoadingSpinner';
 import { useVoting } from '../context/VotingContext';
 
 const ResultsPage = () => {
@@ -52,11 +53,15 @@ const ResultsPage = () => {
   const maxVotes = Math.max(...candidates.map(c => c.votes), 1);
   
   const selectedPosition = positions.find(p => p.id === selectedPositionId);
-  
-  if (positionsLoading) {
+    if (positionsLoading) {
     return (
       <div className="flex justify-center items-center min-h-[60vh]">
-        <div className="animate-pulse-slow text-primary text-2xl">Loading results...</div>
+        <LoadingSpinner 
+          size="lg" 
+          variant="pulse" 
+          text="Loading results..." 
+          className="text-center" 
+        />
       </div>
     );
   }
@@ -112,10 +117,13 @@ const ResultsPage = () => {
                   {selectedPosition ? selectedPosition.description : ''}
                 </p>
               </div>
-              
-              {loading ? (
+                {loading ? (
                 <div className="flex justify-center py-12">
-                  <div className="animate-pulse-slow text-primary text-xl">Loading candidates...</div>
+                  <LoadingSpinner 
+                    size="md" 
+                    variant="dots" 
+                    text="Loading candidates..." 
+                  />
                 </div>
               ) : (
                 <div className="space-y-6">
@@ -140,10 +148,9 @@ const ResultsPage = () => {
                               <span className="absolute -top-2 -right-2 bg-yellow-400 text-xs px-2 py-1 rounded-full font-bold">
                                 LEADING
                               </span>
-                            )}
-                            <div className="flex items-center mb-2">
+                            )}                            <div className="flex items-center mb-3">
                               {candidate.image_url ? (
-                                <div className="w-10 h-10 rounded-full overflow-hidden mr-3">
+                                <div className="w-14 h-14 rounded-full overflow-hidden mr-4 border-2 border-white shadow-md">
                                   <img 
                                     src={candidate.image_url} 
                                     alt={candidate.name}
@@ -151,28 +158,59 @@ const ResultsPage = () => {
                                   />
                                 </div>
                               ) : (
-                                <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center mr-3">
-                                  <span className="font-bold text-gray-400">
+                                <div className="w-14 h-14 rounded-full bg-gradient-to-br from-gray-200 to-gray-300 flex items-center justify-center mr-4 border-2 border-white shadow-md">
+                                  <span className="text-xl font-bold text-gray-500">
                                     {candidate.name.charAt(0)}
                                   </span>
                                 </div>
                               )}
-                              <div>
-                                <p className="font-medium">{candidate.name}</p>
+                              <div className="flex-grow">
+                                <p className={`font-semibold text-lg ${index === 0 ? 'text-primary' : ''}`}>
+                                  {candidate.name}
+                                </p>
                                 <p className="text-sm text-gray-600">{candidate.votes} vote{candidate.votes !== 1 ? 's' : ''}</p>
                               </div>
-                              <div className="ml-auto font-bold">
-                                {percentage}%
+                              <div className="ml-auto">
+                                <span className={`font-bold text-lg ${index === 0 ? 'text-primary' : 'text-accent'}`}>
+                                  {percentage}%
+                                </span>
                               </div>
                             </div>
-                            
-                            <div className="h-4 bg-gray-200 rounded-full overflow-hidden">
+                              <div className="h-6 bg-gray-100 rounded-full overflow-hidden shadow-inner">
                               <motion.div 
                                 initial={{ width: 0 }}
                                 animate={{ width: `${percentage}%` }}
-                                transition={{ duration: 1, delay: index * 0.2 }}
-                                className={`h-full ${index === 0 ? 'bg-primary' : 'bg-accent/70'}`}
-                              />
+                                transition={{ 
+                                  type: "spring", 
+                                  duration: 1.5, 
+                                  delay: index * 0.2,
+                                  bounce: 0.2
+                                }}
+                                className={`h-full ${
+                                  index === 0 
+                                    ? 'bg-gradient-to-r from-primary to-primary-light' 
+                                    : 'bg-gradient-to-r from-accent to-accent/70'
+                                }`}
+                                style={{
+                                  backgroundSize: '30px 30px',
+                                  backgroundImage: index === 0 
+                                    ? 'linear-gradient(135deg, rgba(255, 255, 255, 0.15) 25%, transparent 25%, transparent 50%, rgba(255, 255, 255, 0.15) 50%, rgba(255, 255, 255, 0.15) 75%, transparent 75%, transparent)'
+                                    : 'none'
+                                }}
+                              >
+                                <motion.div 
+                                  initial={{ opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  transition={{ delay: index * 0.2 + 0.5 }}
+                                  className="h-full w-full flex items-center pl-3"
+                                >
+                                  {percentage > 15 && (
+                                    <span className="text-xs font-bold text-white drop-shadow-md">
+                                      {candidate.votes} vote{candidate.votes !== 1 ? 's' : ''}
+                                    </span>
+                                  )}
+                                </motion.div>
+                              </motion.div>
                             </div>
                           </motion.div>
                         );

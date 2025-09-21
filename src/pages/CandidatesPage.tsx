@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FaArrowLeft, FaPlus, FaMinus } from 'react-icons/fa';
+import { FaArrowLeft, FaPlus, FaMinus, FaVoteYea } from 'react-icons/fa';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
+import LoadingSpinner from '../components/ui/LoadingSpinner';
 import { useVoting } from '../context/VotingContext';
 
 const CandidatesPage = () => {
@@ -83,11 +84,15 @@ const CandidatesPage = () => {
     hidden: { opacity: 0, y: 20 },
     show: { opacity: 1, y: 0 }
   };
-
   if (candidatesLoading) {
     return (
       <div className="flex justify-center items-center min-h-[60vh]">
-        <div className="animate-pulse-slow text-primary text-2xl">Loading candidates...</div>
+        <LoadingSpinner 
+          size="lg" 
+          variant="spinner" 
+          text="Loading candidates..." 
+          className="text-center" 
+        />
       </div>
     );
   }
@@ -229,9 +234,7 @@ const CandidatesPage = () => {
             </Card>
           </motion.div>
         </div>
-      )}
-
-      {/* Payment Modal */}
+      )}      {/* Payment Modal */}
       <AnimatePresence>
         {showPaymentModal && (
           <>
@@ -239,55 +242,91 @@ const CandidatesPage = () => {
               initial={{ opacity: 0 }}
               animate={{ opacity: 0.5 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black z-40"
+              transition={{ duration: 0.3 }}
+              className="fixed inset-0 bg-black z-40 backdrop-blur-sm"
               onClick={() => setShowPaymentModal(false)}
             />
             
             <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
+              initial={{ opacity: 0, y: 20, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 20, scale: 0.95 }}
+              transition={{ type: "spring", duration: 0.5, bounce: 0.4 }}
               className="fixed inset-0 flex items-center justify-center z-50 p-4"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
-                <h2 className="text-2xl font-bold text-accent mb-4">Payment Details</h2>
-                
-                <div className="mb-4">
-                  <p className="font-medium">Candidate:</p>
-                  <p className="text-primary font-bold">{selectedCandidate?.name}</p>
-                </div>
-                
-                <div className="mb-4">
-                  <p className="font-medium">Number of Votes:</p>
-                  <p className="text-primary font-bold">{voteCount}</p>
-                </div>
-                
-                <div className="mb-6 pb-4 border-b border-gray-200">
-                  <p className="font-medium">Total Amount:</p>
-                  <p className="text-2xl font-bold text-primary">₦{totalAmount.toFixed(2)}</p>
-                </div>
-                
-                <p className="text-gray-600 mb-6">
-                  In a real application, you would be redirected to Interswitch for secure payment. For this demo, click the button below to simulate a successful payment.
-                </p>
-                
-                <div className="flex gap-4">
-                  <Button 
-                    variant="outline" 
-                    onClick={() => setShowPaymentModal(false)}
-                    className="flex-1"
+              <div className="bg-white rounded-lg shadow-2xl max-w-md w-full p-8 border-t-4 border-primary">
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}>
+                  <h2 className="text-2xl font-bold text-accent mb-6 flex items-center">
+                    <span className="mr-3 bg-primary/10 text-primary p-2 rounded-full">
+                      <FaVoteYea size={18} />
+                    </span>
+                    Payment Details
+                  </h2>
+                  
+                  <div className="space-y-6">
+                    <motion.div 
+                      initial={{ x: -10, opacity: 0 }} 
+                      animate={{ x: 0, opacity: 1 }}
+                      transition={{ delay: 0.3 }}
+                      className="bg-gray-50 p-4 rounded-lg"
+                    >
+                      <p className="font-medium text-gray-500">Candidate:</p>
+                      <p className="text-primary font-bold text-lg mt-1">{selectedCandidate?.name}</p>
+                    </motion.div>
+                    
+                    <motion.div 
+                      initial={{ x: -10, opacity: 0 }} 
+                      animate={{ x: 0, opacity: 1 }}
+                      transition={{ delay: 0.4 }}
+                      className="bg-gray-50 p-4 rounded-lg"
+                    >
+                      <p className="font-medium text-gray-500">Number of Votes:</p>
+                      <p className="text-primary font-bold text-lg mt-1">{voteCount}</p>
+                    </motion.div>
+                    
+                    <motion.div 
+                      initial={{ x: -10, opacity: 0 }} 
+                      animate={{ x: 0, opacity: 1 }}
+                      transition={{ delay: 0.5 }}
+                      className="bg-primary/5 p-4 rounded-lg border-l-4 border-primary"
+                    >
+                      <p className="font-medium text-gray-500">Total Amount:</p>
+                      <p className="text-2xl font-bold text-primary mt-1">₦{totalAmount.toFixed(2)}</p>
+                    </motion.div>
+                  </div>
+                  
+                  <motion.p 
+                    initial={{ opacity: 0 }} 
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: 0.6 }}
+                    className="text-gray-600 my-6 text-sm bg-blue-50 p-3 rounded-lg border-l-4 border-blue-400"
                   >
-                    Cancel
-                  </Button>
-                  <Button 
-                    variant="primary" 
-                    onClick={handleMockPayment}
-                    className="flex-1"
+                    In a real application, you would be redirected to Interswitch for secure payment. For this demo, click the button below to simulate a successful payment.
+                  </motion.p>
+                  
+                  <motion.div 
+                    initial={{ y: 10, opacity: 0 }} 
+                    animate={{ y: 0, opacity: 1 }}
+                    transition={{ delay: 0.7 }}
+                    className="flex gap-4"
                   >
-                    Simulate Payment
-                  </Button>
-                </div>
+                    <Button 
+                      variant="outline" 
+                      onClick={() => setShowPaymentModal(false)}
+                      className="flex-1"
+                    >
+                      Cancel
+                    </Button>
+                    <Button 
+                      variant="primary" 
+                      onClick={handleMockPayment}
+                      className="flex-1"
+                    >
+                      Simulate Payment
+                    </Button>
+                  </motion.div>
+                </motion.div>
               </div>
             </motion.div>
           </>

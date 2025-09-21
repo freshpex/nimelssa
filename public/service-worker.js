@@ -41,6 +41,16 @@ self.addEventListener('install', event => {
 
 // Cache and return requests
 self.addEventListener('fetch', event => {
+  // Skip caching for API requests to Supabase
+  if (event.request.url.includes('supabase.co') || 
+      event.request.url.includes('api') || 
+      event.request.url.includes('rest/v1') ||
+      event.request.url.includes('auth') ||
+      event.request.method !== 'GET') {
+    // For API requests, just use network and don't involve the cache at all
+    return;
+  }
+  
   event.respondWith(
     caches.match(event.request)
       .then(response => {
@@ -52,22 +62,31 @@ self.addEventListener('fetch', event => {
         // Clone the request because it's a one-time use stream
         const fetchRequest = event.request.clone();
         
-        return fetch(fetchRequest).then(response => {
-          // Check if we received a valid response
-          if (!response || response.status !== 200 || response.type !== 'basic') {
-            return response;
-          }
-          
-          // Clone the response because it's a one-time use stream
-          const responseToCache = response.clone();
-          
-          caches.open(CACHE_NAME)
-            .then(cache => {
-              cache.put(event.request, responseToCache);
-            });
+        return fetch(fetchRequest)
+          .then(response => {
+            // Check if we received a valid response
+            if (!response || response.status !== 200 || response.type !== 'basic') {
+              return response;
+            }
             
-          return response;
-        });
+            // Clone the response because it's a one-time use stream
+            const responseToCache = response.clone();
+            
+            caches.open(CACHE_NAME)
+              .then(cache => {
+                // Only cache static assets, not API responses
+                if (!fetchRequest.url.includes('supabase.co')) {
+                  cache.put(event.request, responseToCache);
+                }
+              });
+              
+            return response;
+          })
+          .catch(error => {
+            console.error('Fetch failed:', error);
+            // Return a cached version if available as fallback
+            return caches.match('/index.html');
+          });
       })
   );
 });

@@ -4,8 +4,14 @@ import './index.css'
 import App from './App.tsx'
 import { registerServiceWorker } from './utils/pwa'
 
-// Register service worker for PWA functionality
-registerServiceWorker();
+// Register service worker for PWA functionality only in production
+// This prevents service worker issues during development
+if (import.meta.env.PROD) {
+  console.log('Registering service worker for production');
+  registerServiceWorker();
+} else {
+  console.log('Service worker registration skipped in development mode');
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

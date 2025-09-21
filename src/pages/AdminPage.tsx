@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FaUsers, FaTrophy, FaChartBar, FaCog } from 'react-icons/fa';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
+import LoadingSpinner from '../components/ui/LoadingSpinner';
 import { useAuth } from '../context/AuthContext';
 
 // Mock data for the admin dashboard
@@ -63,6 +64,8 @@ type AdminTab = 'dashboard' | 'positions' | 'candidates' | 'transactions' | 'set
 const AdminPage = () => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadingAction, setLoadingAction] = useState<string | null>(null);
   
   // State for position form
   const [showPositionForm, setShowPositionForm] = useState(false);
@@ -85,6 +88,14 @@ const AdminPage = () => {
     enableVoting: true,
     showResults: true,
   });
+    // Simulate loading when component mounts
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsLoading(false);
+    }, 1500);
+    
+    return () => clearTimeout(timer);
+  }, []);
   
   const handlePositionFormChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -112,6 +123,18 @@ const AdminPage = () => {
           <p className="text-gray-600 mb-4">You don't have permission to access this page.</p>
           <p className="text-sm text-gray-500">Please contact an administrator if you believe this is an error.</p>
         </Card>
+      </div>
+    );
+  }
+  if (isLoading) {
+    return (
+      <div className="min-h-[80vh] flex flex-col items-center justify-center">
+        <LoadingSpinner 
+          size="lg" 
+          variant="pulse" 
+          text="Loading admin dashboard..." 
+          className="text-center" 
+        />
       </div>
     );
   }
@@ -174,19 +197,46 @@ const AdminPage = () => {
               {/* Dashboard Tab */}
               {activeTab === 'dashboard' && (
                 <div className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {statsCards.map((stat, index) => (
-                      <Card key={index} variant="elevated" className="p-4">
-                        <div className="flex justify-between items-center">
-                          <div>
-                            <p className="text-gray-500 text-sm">{stat.title}</p>
-                            <p className="text-2xl font-bold mt-1">{stat.value}</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">                    {statsCards.map((stat, index) => (
+                      <motion.div
+                        key={index}
+                        initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        transition={{ duration: 0.4, delay: index * 0.1 }}
+                      >
+                        <Card variant="elevated" className="p-6 overflow-hidden relative hover:shadow-lg transition-shadow">
+                          <motion.div 
+                            className="absolute -right-4 -top-4 w-24 h-24 rounded-full opacity-10"
+                            initial={{ scale: 0 }}
+                            animate={{ scale: 1 }}
+                            transition={{ delay: index * 0.1 + 0.3 }}
+                            style={{ background: stat.color.includes('blue') ? '#3b82f6' : 
+                                      stat.color.includes('green') ? '#10b981' : 
+                                      stat.color.includes('purple') ? '#8b5cf6' : '#f59e0b' }}
+                          />
+                          
+                          <div className="flex justify-between items-center">
+                            <div>
+                              <p className="text-gray-500 text-sm font-medium">{stat.title}</p>
+                              <motion.p 
+                                className="text-3xl font-bold mt-1"
+                                initial={{ opacity: 0, x: -10 }}
+                                animate={{ opacity: 1, x: 0 }}
+                                transition={{ delay: index * 0.1 + 0.2 }}
+                              >
+                                {stat.value}
+                              </motion.p>
+                            </div>
+                            <motion.div 
+                              className={`p-4 rounded-xl ${stat.color}`}
+                              whileHover={{ scale: 1.1, rotate: 10 }}
+                              transition={{ type: "spring", stiffness: 400, damping: 10 }}
+                            >
+                              <stat.icon size={28} />
+                            </motion.div>
                           </div>
-                          <div className={`p-3 rounded-full ${stat.color}`}>
-                            <stat.icon size={24} />
-                          </div>
-                        </div>
-                      </Card>
+                        </Card>
+                      </motion.div>
                     ))}
                   </div>
                   
@@ -301,39 +351,69 @@ const AdminPage = () => {
                       </table>
                     </div>
                   </Card>
-                  
-                  {/* Position Form Modal */}
+                    {/* Position Form Modal */}
                   <AnimatePresence>
                     {showPositionForm && (
                       <>
                         <motion.div
                           initial={{ opacity: 0 }}
-                          animate={{ opacity: 0.5 }}
+                          animate={{ opacity: 0.6 }}
                           exit={{ opacity: 0 }}
-                          className="fixed inset-0 bg-black z-40"
+                          transition={{ duration: 0.3 }}
+                          className="fixed inset-0 bg-black z-40 backdrop-blur-sm"
                           onClick={() => setShowPositionForm(false)}
                         />
                         
                         <motion.div
-                          initial={{ opacity: 0, scale: 0.9 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          exit={{ opacity: 0, scale: 0.9 }}
+                          initial={{ opacity: 0, y: 20, scale: 0.95 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 20, scale: 0.95 }}
+                          transition={{ type: "spring", stiffness: 300, damping: 30 }}
                           className="fixed inset-0 flex items-center justify-center z-50 p-4"
                         >
-                          <Card variant="elevated" className="w-full max-w-md">
-                            <h3 className="text-lg font-semibold mb-4">Add New Position</h3>
+                          <Card variant="elevated" className="w-full max-w-md shadow-xl border-t-4 border-primary">
+                            <div className="flex justify-between items-center mb-6">
+                              <motion.h3 
+                                initial={{ opacity: 0, x: -10 }}
+                                animate={{ opacity: 1, x: 0 }}
+                                transition={{ delay: 0.2 }}
+                                className="text-xl font-semibold text-accent"
+                              >
+                                Add New Position
+                              </motion.h3>
+                              <motion.button
+                                whileHover={{ rotate: 90 }}
+                                transition={{ duration: 0.2 }}
+                                onClick={() => setShowPositionForm(false)}
+                                className="text-gray-500 hover:text-accent"
+                              >
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                  <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                                </svg>
+                              </motion.button>
+                            </div>
                             
-                            <form className="space-y-4">
-                              <Input
-                                label="Position Title"
-                                name="title"
-                                value={positionForm.title}
-                                onChange={handlePositionFormChange}
-                                fullWidth
-                                placeholder="e.g. President"
-                              />
+                            <form className="space-y-5">
+                              <motion.div
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ delay: 0.3 }}
+                              >
+                                <Input
+                                  label="Position Title"
+                                  name="title"
+                                  value={positionForm.title}
+                                  onChange={handlePositionFormChange}
+                                  fullWidth
+                                  placeholder="e.g. President"
+                                />
+                              </motion.div>
                               
-                              <div>
+                              <motion.div
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ delay: 0.4 }}
+                              >
                                 <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1">
                                   Description
                                 </label>
@@ -342,23 +422,37 @@ const AdminPage = () => {
                                   name="description"
                                   value={positionForm.description}
                                   onChange={handlePositionFormChange}
-                                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                                  className="w-full px-4 py-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary transition-all duration-200"
                                   rows={3}
                                   placeholder="Brief description of this position"
                                 />
-                              </div>
-                              
-                              <div className="flex justify-end space-x-3 pt-4">
+                              </motion.div>
+                                <motion.div 
+                                className="flex justify-end space-x-3 pt-4"
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ delay: 0.5 }}
+                              >
                                 <Button 
                                   variant="outline" 
                                   onClick={() => setShowPositionForm(false)}
                                 >
                                   Cancel
                                 </Button>
-                                <Button variant="primary">
-                                  Save Position
+                                <Button 
+                                  variant="primary"
+                                  onClick={() => {
+                                    setLoadingAction('saving-position');
+                                    setTimeout(() => {
+                                      setLoadingAction(null);
+                                      setShowPositionForm(false);
+                                    }, 1000);
+                                  }}
+                                  isLoading={loadingAction === 'saving-position'}
+                                >
+                                  {loadingAction === 'saving-position' ? 'Saving...' : 'Save Position'}
                                 </Button>
-                              </div>
+                              </motion.div>
                             </form>
                           </Card>
                         </motion.div>

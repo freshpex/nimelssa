@@ -1,0 +1,21 @@
+{
+  "name": "NIMELSSA Voting Platform",
+  "short_name": "NIMELSSA Vote",
+  "description": "Official voting platform for the Nigerian Medical Laboratory Science Students' Association",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#007749",
+  "icons": [
+    {
+      "src": "/nimelssa.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/nimelssa.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

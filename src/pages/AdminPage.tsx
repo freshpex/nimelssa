@@ -6,6 +6,7 @@ import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
 import { useAuth } from '../context/AuthContext';
+import PositionsTab from '../components/admin/PositionsTab';
 
 // Mock data for the admin dashboard
 const mockPositions = [
@@ -31,33 +32,7 @@ const mockTransactions = [
   { id: '5', candidate: 'Michael Brown', votes: 1, amount: 100, date: '2023-09-18 10:27' },
 ];
 
-// Stats cards data
-const statsCards = [
-  {
-    title: 'Total Votes',
-    value: '1,016',
-    icon: FaUsers,
-    color: 'bg-blue-100 text-blue-600',
-  },
-  {
-    title: 'Total Revenue',
-    value: '₦101,600',
-    icon: FaChartBar,
-    color: 'bg-green-100 text-green-600',
-  },
-  {
-    title: 'Positions',
-    value: '4',
-    icon: FaTrophy,
-    color: 'bg-purple-100 text-purple-600',
-  },
-  {
-    title: 'Candidates',
-    value: '14',
-    icon: FaUsers,
-    color: 'bg-orange-100 text-orange-600',
-  },
-];
+// We don't need the mock stats cards anymore as we're using real data
 
 type AdminTab = 'dashboard' | 'positions' | 'candidates' | 'transactions' | 'settings';
 
@@ -88,13 +63,91 @@ const AdminPage = () => {
     enableVoting: true,
     showResults: true,
   });
-    // Simulate loading when component mounts
+  // State for real data
+  const [positions, setPositions] = useState<any[]>([]);
+  const [candidates, setCandidates] = useState<any[]>([]);
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [stats, setStats] = useState({
+    totalVotes: 0,
+    totalRevenue: 0,
+    positionCount: 0,
+    candidateCount: 0
+  });
+    // Load data from API when component mounts
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 1500);
+    const loadAdminData = async () => {
+      setIsLoading(true);
+      try {
+        // Import API functions
+        const { 
+          fetchPositions, 
+          fetchCandidatesWithPositions, 
+          fetchVotesWithDetails,
+          getAdminStats,
+          getSettings
+        } = await import('../lib/api');
+        
+        // Execute all API calls in parallel for better performance
+        const [
+          positionsResponse, 
+          candidatesResponse, 
+          votesResponse, 
+          statsResponse, 
+          settingsResponse
+        ] = await Promise.all([
+          fetchPositions(),
+          fetchCandidatesWithPositions(),
+          fetchVotesWithDetails(),
+          getAdminStats(),
+          getSettings()
+        ]);
+        
+        // Handle positions data
+        if (positionsResponse.data) {
+          setPositions(positionsResponse.data);
+        } else {
+          console.warn('Failed to load positions data, using mock data');
+        }
+        
+        // Handle candidates data
+        if (candidatesResponse.data) {
+          setCandidates(candidatesResponse.data);
+        } else {
+          console.warn('Failed to load candidates data, using mock data');
+        }
+        
+        // Handle votes/transactions data
+        if (votesResponse.data) {
+          setTransactions(votesResponse.data);
+        } else {
+          console.warn('Failed to load votes data, using mock data');
+        }
+        
+        // Handle stats data
+        if (statsResponse.data) {
+          setStats(statsResponse.data);
+        } else {
+          console.warn('Failed to load stats data, using mock data');
+        }
+        
+        // Handle settings data
+        if (settingsResponse.data) {
+          setSettings({
+            votePrice: settingsResponse.data.vote_price,
+            enableVoting: settingsResponse.data.enable_voting,
+            showResults: settingsResponse.data.show_results
+          });
+        }
+      } catch (error) {
+        console.error('Error loading admin data:', error);
+        // Fall back to mock data if API calls fail
+        console.log('Using mock data as fallback');
+      } finally {
+        setIsLoading(false);
+      }
+    };
     
-    return () => clearTimeout(timer);
+    loadAdminData();
   }, []);
   
   const handlePositionFormChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -194,50 +247,67 @@ const AdminPage = () => {
               exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.2 }}
             >
-              {/* Dashboard Tab */}
+            {/* Dashboard Tab */}
               {activeTab === 'dashboard' && (
                 <div className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">                    {statsCards.map((stat, index) => (
-                      <motion.div
-                        key={index}
-                        initial={{ opacity: 0, scale: 0.9, y: 20 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        transition={{ duration: 0.4, delay: index * 0.1 }}
-                      >
-                        <Card variant="elevated" className="p-6 overflow-hidden relative hover:shadow-lg transition-shadow">
-                          <motion.div 
-                            className="absolute -right-4 -top-4 w-24 h-24 rounded-full opacity-10"
-                            initial={{ scale: 0 }}
-                            animate={{ scale: 1 }}
-                            transition={{ delay: index * 0.1 + 0.3 }}
-                            style={{ background: stat.color.includes('blue') ? '#3b82f6' : 
-                                      stat.color.includes('green') ? '#10b981' : 
-                                      stat.color.includes('purple') ? '#8b5cf6' : '#f59e0b' }}
-                          />
-                          
-                          <div className="flex justify-between items-center">
-                            <div>
-                              <p className="text-gray-500 text-sm font-medium">{stat.title}</p>
-                              <motion.p 
-                                className="text-3xl font-bold mt-1"
-                                initial={{ opacity: 0, x: -10 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                transition={{ delay: index * 0.1 + 0.2 }}
-                              >
-                                {stat.value}
-                              </motion.p>
-                            </div>
-                            <motion.div 
-                              className={`p-4 rounded-xl ${stat.color}`}
-                              whileHover={{ scale: 1.1, rotate: 10 }}
-                              transition={{ type: "spring", stiffness: 400, damping: 10 }}
-                            >
-                              <stat.icon size={28} />
-                            </motion.div>
-                          </div>
-                        </Card>
-                      </motion.div>
-                    ))}
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {/* Real stats instead of mock stats */}
+                    <motion.div
+                      key="total-votes"
+                      initial={{ opacity: 0, scale: 0.9 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.2, delay: 0.1 }}
+                    >
+                      <Card variant="elevated" className="p-4">
+                        <div className={`bg-blue-100 text-blue-600 p-2 rounded-lg inline-block mb-2`}>
+                          <FaUsers size={20} />
+                        </div>
+                        <h3 className="text-gray-500 text-sm">Total Votes</h3>
+                        <p className="text-2xl font-semibold mt-1">{stats.totalVotes.toLocaleString()}</p>
+                      </Card>
+                    </motion.div>
+                    <motion.div
+                      key="total-revenue"
+                      initial={{ opacity: 0, scale: 0.9 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.2, delay: 0.2 }}
+                    >
+                      <Card variant="elevated" className="p-4">
+                        <div className={`bg-green-100 text-green-600 p-2 rounded-lg inline-block mb-2`}>
+                          <FaChartBar size={20} />
+                        </div>
+                        <h3 className="text-gray-500 text-sm">Total Revenue</h3>
+                        <p className="text-2xl font-semibold mt-1">₦{stats.totalRevenue.toLocaleString()}</p>
+                      </Card>
+                    </motion.div>
+                    <motion.div
+                      key="positions"
+                      initial={{ opacity: 0, scale: 0.9 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.2, delay: 0.3 }}
+                    >
+                      <Card variant="elevated" className="p-4">
+                        <div className={`bg-purple-100 text-purple-600 p-2 rounded-lg inline-block mb-2`}>
+                          <FaTrophy size={20} />
+                        </div>
+                        <h3 className="text-gray-500 text-sm">Positions</h3>
+                        <p className="text-2xl font-semibold mt-1">{stats.positionCount}</p>
+                      </Card>
+                    </motion.div>
+                    <motion.div
+                      key="candidates"
+                      initial={{ opacity: 0, scale: 0.9 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.2, delay: 0.4 }}
+                    >
+                      <Card variant="elevated" className="p-4">
+                        <div className={`bg-orange-100 text-orange-600 p-2 rounded-lg inline-block mb-2`}>
+                          <FaUsers size={20} />
+                        </div>
+                        <h3 className="text-gray-500 text-sm">Candidates</h3>
+                        <p className="text-2xl font-semibold mt-1">{stats.candidateCount}</p>
+                      </Card>
+                    </motion.div>                      {/* Stats card items removed - they were causing syntax errors */}
                   </div>
                   
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -303,54 +373,74 @@ const AdminPage = () => {
                   </div>
                 </div>
               )}
-              
-              {/* Positions Tab */}
-              {activeTab === 'positions' && (
+                {/* Positions Tab */}              {activeTab === 'positions' && (
                 <div>
-                  <Card variant="elevated">
-                    <div className="flex justify-between items-center mb-4">
-                      <h3 className="text-lg font-semibold">Manage Positions</h3>
-                      <Button 
-                        variant="primary" 
-                        size="sm"
-                        onClick={() => setShowPositionForm(true)}
-                      >
-                        Add Position
-                      </Button>
-                    </div>
-                    
-                    <div className="overflow-x-auto">
-                      <table className="min-w-full divide-y divide-gray-200">
-                        <thead>
-                          <tr>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Title</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Candidates</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Votes</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-200">
-                          {mockPositions.map((position) => (
-                            <tr key={position.id}>
-                              <td className="px-4 py-3 whitespace-nowrap font-medium">{position.title}</td>
-                              <td className="px-4 py-3">{position.description}</td>
-                              <td className="px-4 py-3 whitespace-nowrap">{position.candidateCount}</td>
-                              <td className="px-4 py-3 whitespace-nowrap">{position.voteCount}</td>
-                              <td className="px-4 py-3 whitespace-nowrap">
-                                <Button variant="ghost" size="sm" className="mr-2">
-                                  Edit
-                                </Button>
-                                <Button variant="outline" size="sm" className="text-red-500">
-                                  Delete
-                                </Button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </Card>
+                  <PositionsTab
+                    positions={positions}
+                    loading={isLoading}
+                    onAddPosition={async (positionData) => {
+                      setLoadingAction('Creating position...');
+                      try {
+                        const { createPosition } = await import('../lib/api');
+                        const result = await createPosition(positionData);
+                        
+                        if (result.data) {
+                          // Add new position to state
+                          setPositions(prev => [result.data, ...prev]);
+                          return Promise.resolve();
+                        } else {
+                          return Promise.reject(result.error);
+                        }
+                      } catch (error) {
+                        console.error('Failed to create position:', error);
+                        return Promise.reject(error);
+                      } finally {
+                        setLoadingAction(null);
+                      }
+                    }}
+                    onUpdatePosition={async (id, positionData) => {
+                      setLoadingAction('Updating position...');
+                      try {
+                        const { updatePosition } = await import('../lib/api');
+                        const result = await updatePosition(id, positionData);
+                        
+                        if (result.data) {
+                          // Update position in state
+                          setPositions(prev => 
+                            prev.map(pos => pos.id === id ? result.data : pos)
+                          );
+                          return Promise.resolve();
+                        } else {
+                          return Promise.reject(result.error);
+                        }
+                      } catch (error) {
+                        console.error('Failed to update position:', error);
+                        return Promise.reject(error);
+                      } finally {
+                        setLoadingAction(null);
+                      }
+                    }}
+                    onDeletePosition={async (id) => {
+                      setLoadingAction('Deleting position...');
+                      try {
+                        const { deletePosition } = await import('../lib/api');
+                        const result = await deletePosition(id);
+                        
+                        if (result.success) {
+                          // Remove position from state
+                          setPositions(prev => prev.filter(pos => pos.id !== id));
+                          return Promise.resolve();
+                        } else {
+                          return Promise.reject(result.error);
+                        }
+                      } catch (error) {
+                        console.error('Failed to delete position:', error);
+                        return Promise.reject(error);
+                      } finally {
+                        setLoadingAction(null);
+                      }
+                    }}
+                  />
                     {/* Position Form Modal */}
                   <AnimatePresence>
                     {showPositionForm && (
@@ -461,8 +551,7 @@ const AdminPage = () => {
                   </AnimatePresence>
                 </div>
               )}
-              
-              {/* Candidates Tab */}
+                {/* Candidates Tab */}
               {activeTab === 'candidates' && (
                 <div>
                   <Card variant="elevated">
@@ -488,30 +577,83 @@ const AdminPage = () => {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200">
-                          {mockCandidates.map((candidate) => (
-                            <tr key={candidate.id}>
-                              <td className="px-4 py-3 whitespace-nowrap">
-                                <div className="flex items-center">
-                                  <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center mr-3">
-                                    <span className="font-bold text-gray-400">
-                                      {candidate.name.charAt(0)}
-                                    </span>
-                                  </div>
-                                  <span className="font-medium">{candidate.name}</span>
-                                </div>
-                              </td>
-                              <td className="px-4 py-3 whitespace-nowrap">{candidate.position}</td>
-                              <td className="px-4 py-3 whitespace-nowrap">{candidate.votes}</td>
-                              <td className="px-4 py-3 whitespace-nowrap">
-                                <Button variant="ghost" size="sm" className="mr-2">
-                                  Edit
-                                </Button>
-                                <Button variant="outline" size="sm" className="text-red-500">
-                                  Delete
-                                </Button>
+                          {isLoading ? (
+                            <tr>
+                              <td colSpan={4} className="px-4 py-4 text-center">
+                                <LoadingSpinner size="sm" variant="dots" text="Loading candidates..." />
                               </td>
                             </tr>
-                          ))}
+                          ) : candidates.length === 0 ? (
+                            <tr>
+                              <td colSpan={4} className="px-4 py-4 text-center text-gray-500">
+                                No candidates found. Add your first candidate to get started.
+                              </td>
+                            </tr>
+                          ) : (
+                            candidates.map((candidate) => (
+                              <tr key={candidate.id}>
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  <div className="flex items-center">
+                                    <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center mr-3">
+                                      {candidate.image_url ? (
+                                        <img 
+                                          src={candidate.image_url} 
+                                          alt={candidate.name}
+                                          className="w-full h-full object-cover rounded-full" 
+                                        />
+                                      ) : (
+                                        <span className="font-bold text-gray-400">
+                                          {candidate.name.charAt(0)}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <span className="font-medium">{candidate.name}</span>
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  {candidate.positions ? candidate.positions.title : "Unknown"}
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  {candidate.votes}
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  <Button variant="ghost" size="sm" className="mr-2">
+                                    Edit
+                                  </Button>
+                                  <Button 
+                                    variant="outline" 
+                                    size="sm" 
+                                    className="text-red-500"
+                                    onClick={async () => {
+                                      if (window.confirm(`Are you sure you want to delete ${candidate.name}?`)) {
+                                        setLoadingAction(`Deleting ${candidate.name}...`);
+                                        try {
+                                          const { supabase } = await import('../lib/supabase');
+                                          const { error } = await supabase
+                                            .from('candidates')
+                                            .delete()
+                                            .eq('id', candidate.id);
+                                          
+                                          if (error) throw error;
+                                          
+                                          setCandidates(prev => 
+                                            prev.filter(c => c.id !== candidate.id)
+                                          );
+                                        } catch (error) {
+                                          console.error('Error deleting candidate:', error);
+                                          alert('Failed to delete candidate');
+                                        } finally {
+                                          setLoadingAction(null);
+                                        }
+                                      }
+                                    }}
+                                  >
+                                    Delete
+                                  </Button>
+                                </td>
+                              </tr>
+                            ))
+                          )}
                         </tbody>
                       </table>
                     </div>
@@ -611,8 +753,7 @@ const AdminPage = () => {
                   </AnimatePresence>
                 </div>
               )}
-              
-              {/* Transactions Tab */}
+                {/* Transactions Tab */}
               {activeTab === 'transactions' && (
                 <Card variant="elevated">
                   <h3 className="text-lg font-semibold mb-4">Transaction History</h3>
@@ -623,33 +764,72 @@ const AdminPage = () => {
                         <tr>
                           <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
                           <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Candidate</th>
+                          <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Position</th>
                           <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Votes</th>
                           <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
                           <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-200">
-                        {mockTransactions.map((tx) => (
-                          <tr key={tx.id}>
-                            <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">{tx.id}</td>
-                            <td className="px-4 py-3 whitespace-nowrap">{tx.candidate}</td>
-                            <td className="px-4 py-3 whitespace-nowrap">{tx.votes}</td>
-                            <td className="px-4 py-3 whitespace-nowrap font-medium">₦{tx.amount}</td>
-                            <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">{tx.date}</td>
+                        {isLoading ? (
+                          <tr>
+                            <td colSpan={6} className="px-4 py-4 text-center">
+                              <LoadingSpinner size="sm" variant="dots" text="Loading transactions..." />
+                            </td>
                           </tr>
-                        ))}
+                        ) : transactions.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="px-4 py-4 text-center text-gray-500">
+                              No transactions found. Transactions will appear here when votes are cast.
+                            </td>
+                          </tr>
+                        ) : (
+                          transactions.map((tx) => (
+                            <tr key={tx.id}>
+                              <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                                {tx.id.substring(0, 8)}...
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap">{tx.candidate}</td>
+                              <td className="px-4 py-3 whitespace-nowrap">{tx.position}</td>
+                              <td className="px-4 py-3 whitespace-nowrap">{tx.votes}</td>
+                              <td className="px-4 py-3 whitespace-nowrap font-medium">₦{tx.amount}</td>
+                              <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">{tx.date}</td>
+                            </tr>
+                          ))
+                        )}
                       </tbody>
                     </table>
                   </div>
                 </Card>
               )}
-              
-              {/* Settings Tab */}
+                {/* Settings Tab */}
               {activeTab === 'settings' && (
                 <Card variant="elevated">
                   <h3 className="text-lg font-semibold mb-4">System Settings</h3>
                   
-                  <form className="space-y-6">
+                  <form className="space-y-6" onSubmit={async (e) => {
+                    e.preventDefault();
+                    setLoadingAction('Saving settings...');
+                    try {
+                      const { updateSettings } = await import('../lib/api');
+                      const result = await updateSettings({
+                        vote_price: settings.votePrice,
+                        enable_voting: settings.enableVoting,
+                        show_results: settings.showResults
+                      });
+                      
+                      if (result.error) {
+                        throw result.error;
+                      }
+                      
+                      alert('Settings saved successfully');
+                    } catch (error) {
+                      console.error('Error saving settings:', error);
+                      alert('Failed to save settings');
+                    } finally {
+                      setLoadingAction(null);
+                    }
+                  }}>
                     <div>
                       <h4 className="font-medium mb-3">Voting Settings</h4>
                       <div className="space-y-4">
@@ -699,14 +879,29 @@ const AdminPage = () => {
                     
                     <div>
                       <h4 className="font-medium mb-3">Admin Account</h4>
-                      <Button variant="outline" size="sm">
+                      <Button 
+                        type="button"
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => {
+                          alert('Password change functionality will be implemented in a future update');
+                        }}
+                      >
                         Change Password
                       </Button>
                     </div>
                     
-                    <div className="pt-4">
-                      <Button variant="primary">
-                        Save Settings
+                    <div className="pt-4">                      <Button 
+                        type="submit" 
+                        variant="primary"
+                        disabled={loadingAction === 'Saving settings...'}
+                      >
+                        {loadingAction === 'Saving settings...' ? (
+                          <span className="flex items-center">
+                            <LoadingSpinner size="sm" className="mr-2" />
+                            Saving...
+                          </span>
+                        ) : 'Save Settings'}
                       </Button>
                     </div>
                   </form>

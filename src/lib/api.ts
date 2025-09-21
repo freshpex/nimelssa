@@ -1,53 +1,173 @@
 import { supabase } from './supabase';
-import type { Position, Candidate, Vote } from './supabase';
+import type { Position, Candidate } from './supabase';
 
 /**
- * Fetch all positions
+ * Fetch positions from the database
+ * @returns {Promise<{data: Position[] | null, error: Error | null}>}
  */
 export async function fetchPositions() {
   try {
     const { data, error } = await supabase
       .from('positions')
       .select('*')
-      .order('title', { ascending: true });
+      .order('created_at', { ascending: false });
       
     if (error) {
-      console.error('Error fetching positions:', error);
-      return { data: null, error };
+      throw error;
     }
     
-    return { data: data as Position[], error: null };
+    return { data, error: null };
   } catch (error) {
-    console.error('Unexpected error fetching positions:', error);
+    console.error('Error fetching positions:', error);
     return { data: null, error };
   }
 }
 
 /**
- * Fetch a specific position by ID
+ * Fetch candidates with their position data
+ * @returns {Promise<{data: any[] | null, error: Error | null}>}
  */
-export async function fetchPositionById(id: string) {
+export async function fetchCandidatesWithPositions() {
   try {
     const { data, error } = await supabase
-      .from('positions')
+      .from('candidates')
+      .select(`
+        *,
+        positions:position_id (
+          id,
+          title,
+          description
+        )
+      `)
+      .order('created_at', { ascending: false });
+      
+    if (error) {
+      throw error;
+    }
+    
+    return { data, error: null };
+  } catch (error) {
+    console.error('Error fetching candidates with positions:', error);
+    return { data: null, error };
+  }
+}
+
+/**
+ * Fetch votes with candidate and position details
+ * @returns {Promise<{data: any[] | null, error: Error | null}>}
+ */
+export async function fetchVotesWithDetails() {
+  try {
+    const { data, error } = await supabase
+      .from('votes')
+      .select(`
+        *,
+        candidates:candidate_id (
+          id,
+          name,
+          position_id,
+          positions:position_id (
+            id,
+            title
+          )
+        )
+      `)
+      .order('created_at', { ascending: false });
+      
+    if (error) {
+      throw error;
+    }
+    
+    // Format the data to be more user-friendly
+    const formattedData = data.map(vote => ({
+      id: vote.id,
+      candidate: vote.candidates.name,
+      position: vote.candidates.positions.title,
+      votes: vote.vote_count,
+      amount: vote.amount_paid,
+      transactionRef: vote.transaction_ref,
+      date: new Date(vote.created_at).toLocaleString(),
+      candidateId: vote.candidate_id,
+      positionId: vote.candidates.position_id
+    }));
+    
+    return { data: formattedData, error: null };
+  } catch (error) {
+    console.error('Error fetching votes with details:', error);
+    return { data: null, error };
+  }
+}
+
+/**
+ * Get admin dashboard statistics
+ * @returns {Promise<{data: any | null, error: Error | null}>}
+ */
+export async function getAdminStats() {
+  try {
+    // Fetch counts from different tables
+    const [positionsResponse, candidatesResponse, votesResponse] = await Promise.all([
+      supabase.from('positions').select('id', { count: 'exact' }),
+      supabase.from('candidates').select('id', { count: 'exact' }),
+      supabase.from('votes').select('vote_count, amount_paid')
+    ]);
+    
+    // Check for errors
+    if (positionsResponse.error) throw positionsResponse.error;
+    if (candidatesResponse.error) throw candidatesResponse.error;
+    if (votesResponse.error) throw votesResponse.error;
+    
+    // Calculate total votes and revenue
+    let totalVotes = 0;
+    let totalRevenue = 0;
+    
+    if (votesResponse.data && votesResponse.data.length > 0) {
+      votesResponse.data.forEach(vote => {
+        totalVotes += vote.vote_count || 0;
+        totalRevenue += Number(vote.amount_paid) || 0;
+      });
+    }
+    
+    const stats = {
+      positionCount: positionsResponse.count || 0,
+      candidateCount: candidatesResponse.count || 0,
+      totalVotes,
+      totalRevenue
+    };
+    
+    return { data: stats, error: null };
+  } catch (error) {
+    console.error('Error getting admin stats:', error);
+    return { data: null, error };
+  }
+}
+
+/**
+ * Get application settings
+ * @returns {Promise<{data: any | null, error: Error | null}>}
+ */
+export async function getSettings() {
+  try {
+    const { data, error } = await supabase
+      .from('settings')
       .select('*')
-      .eq('id', id)
+      .limit(1)
       .single();
       
     if (error) {
-      console.error(`Error fetching position ${id}:`, error);
-      return { data: null, error };
+      throw error;
     }
     
-    return { data: data as Position, error: null };
+    return { data, error: null };
   } catch (error) {
-    console.error(`Unexpected error fetching position ${id}:`, error);
+    console.error('Error fetching settings:', error);
     return { data: null, error };
   }
 }
 
 /**
  * Create a new position
+ * @param {Omit<Position, 'id' | 'created_at'>} position
+ * @returns {Promise<{data: Position | null, error: Error | null}>}
  */
 export async function createPosition(position: Omit<Position, 'id' | 'created_at'>) {
   try {
@@ -58,19 +178,21 @@ export async function createPosition(position: Omit<Position, 'id' | 'created_at
       .single();
       
     if (error) {
-      console.error('Error creating position:', error);
-      return { data: null, error };
+      throw error;
     }
     
-    return { data: data as Position, error: null };
+    return { data, error: null };
   } catch (error) {
-    console.error('Unexpected error creating position:', error);
+    console.error('Error creating position:', error);
     return { data: null, error };
   }
 }
 
 /**
  * Update an existing position
+ * @param {string} id Position ID
+ * @param {Partial<Position>} updates Position updates
+ * @returns {Promise<{data: Position | null, error: Error | null}>}
  */
 export async function updatePosition(id: string, updates: Partial<Position>) {
   try {
@@ -82,19 +204,20 @@ export async function updatePosition(id: string, updates: Partial<Position>) {
       .single();
       
     if (error) {
-      console.error(`Error updating position ${id}:`, error);
-      return { data: null, error };
+      throw error;
     }
     
-    return { data: data as Position, error: null };
+    return { data, error: null };
   } catch (error) {
-    console.error(`Unexpected error updating position ${id}:`, error);
+    console.error('Error updating position:', error);
     return { data: null, error };
   }
 }
 
 /**
  * Delete a position
+ * @param {string} id Position ID
+ * @returns {Promise<{success: boolean, error: Error | null}>}
  */
 export async function deletePosition(id: string) {
   try {
@@ -104,46 +227,22 @@ export async function deletePosition(id: string) {
       .eq('id', id);
       
     if (error) {
-      console.error(`Error deleting position ${id}:`, error);
-      return { error };
+      throw error;
     }
     
-    return { error: null };
+    return { success: true, error: null };
   } catch (error) {
-    console.error(`Unexpected error deleting position ${id}:`, error);
-    return { error };
-  }
-}
-
-/**
- * Fetch candidates, optionally filtered by position
- */
-export async function fetchCandidates(positionId?: string) {
-  try {
-    let query = supabase.from('candidates').select('*');
-    
-    if (positionId) {
-      query = query.eq('position_id', positionId);
-    }
-    
-    const { data, error } = await query.order('name', { ascending: true });
-    
-    if (error) {
-      console.error('Error fetching candidates:', error);
-      return { data: null, error };
-    }
-    
-    return { data: data as Candidate[], error: null };
-  } catch (error) {
-    console.error('Unexpected error fetching candidates:', error);
-    return { data: null, error };
+    console.error('Error deleting position:', error);
+    return { success: false, error };
   }
 }
 
 /**
  * Create a new candidate
+ * @param {Omit<Candidate, 'id' | 'created_at' | 'votes'>} candidate
+ * @returns {Promise<{data: Candidate | null, error: Error | null}>}
  */
-export async function createCandidate(candidate: Omit<Candidate, 'id' | 'votes' | 'created_at'>) {
+export async function createCandidate(candidate: Omit<Candidate, 'id' | 'created_at' | 'votes'>) {
   try {
     const { data, error } = await supabase
       .from('candidates')
@@ -152,172 +251,55 @@ export async function createCandidate(candidate: Omit<Candidate, 'id' | 'votes' 
       .single();
       
     if (error) {
-      console.error('Error creating candidate:', error);
-      return { data: null, error };
-    }
-    
-    return { data: data as Candidate, error: null };
-  } catch (error) {
-    console.error('Unexpected error creating candidate:', error);
-    return { data: null, error };
-  }
-}
-
-/**
- * Update an existing candidate
- */
-export async function updateCandidate(id: string, updates: Partial<Candidate>) {
-  try {
-    const { data, error } = await supabase
-      .from('candidates')
-      .update(updates)
-      .eq('id', id)
-      .select()
-      .single();
-      
-    if (error) {
-      console.error(`Error updating candidate ${id}:`, error);
-      return { data: null, error };
-    }
-    
-    return { data: data as Candidate, error: null };
-  } catch (error) {
-    console.error(`Unexpected error updating candidate ${id}:`, error);
-    return { data: null, error };
-  }
-}
-
-/**
- * Delete a candidate
- */
-export async function deleteCandidate(id: string) {
-  try {
-    const { error } = await supabase
-      .from('candidates')
-      .delete()
-      .eq('id', id);
-      
-    if (error) {
-      console.error(`Error deleting candidate ${id}:`, error);
-      return { error };
-    }
-    
-    return { error: null };
-  } catch (error) {
-    console.error(`Unexpected error deleting candidate ${id}:`, error);
-    return { error };
-  }
-}
-
-/**
- * Fetch votes, optionally with pagination
- */
-export async function fetchVotes(page = 0, limit = 20) {
-  try {
-    const from = page * limit;
-    const to = from + limit - 1;
-    
-    const { data, error, count } = await supabase
-      .from('votes')
-      .select('*, candidates(name, position_id)', { count: 'exact' })
-      .order('created_at', { ascending: false })
-      .range(from, to);
-      
-    if (error) {
-      console.error('Error fetching votes:', error);
-      return { data: null, error, count: 0 };
-    }
-    
-    return { 
-      data: data as (Vote & { candidates: { name: string, position_id: string } })[], 
-      error: null, 
-      count: count || 0 
-    };
-  } catch (error) {
-    console.error('Unexpected error fetching votes:', error);
-    return { data: null, error, count: 0 };
-  }
-}
-
-/**
- * Cast a vote for a candidate
- */
-export async function castVote(candidateId: string, voteCount: number, amountPaid: number, transactionRef: string) {
-  try {
-    // 1. Record the vote
-    const { error: voteError } = await supabase.from('votes').insert({
-      candidate_id: candidateId,
-      vote_count: voteCount,
-      amount_paid: amountPaid,
-      transaction_ref: transactionRef,
-    });
-    
-    if (voteError) {
-      console.error('Error recording vote:', voteError);
-      return { error: voteError };
-    }
-    
-    // 2. Update the candidate's vote count
-    const { error: updateError } = await supabase.rpc('increment_candidate_votes', {
-      candidate_id_param: candidateId,
-      vote_count_param: voteCount
-    });
-    
-    if (updateError) {
-      console.error('Error updating candidate votes:', updateError);
-      return { error: updateError };
-    }
-    
-    return { error: null };
-  } catch (error) {
-    console.error('Unexpected error casting vote:', error);
-    return { error };
-  }
-}
-
-/**
- * Fetch application settings
- */
-export async function fetchSettings() {
-  try {
-    const { data, error } = await supabase
-      .from('settings')
-      .select('*')
-      .limit(1)
-      .single();
-      
-    if (error) {
-      console.error('Error fetching settings:', error);
-      return { data: null, error };
+      throw error;
     }
     
     return { data, error: null };
   } catch (error) {
-    console.error('Unexpected error fetching settings:', error);
+    console.error('Error creating candidate:', error);
     return { data: null, error };
   }
 }
 
 /**
  * Update application settings
+ * @param {Object} settings Settings to update
+ * @returns {Promise<{data: any | null, error: Error | null}>}
  */
-export async function updateSettings(id: string, updates: { vote_price?: number, enable_voting?: boolean, show_results?: boolean }) {
+export async function updateSettings(settings: {
+  vote_price?: number;
+  enable_voting?: boolean;
+  show_results?: boolean;
+}) {
   try {
+    // Get the current settings ID first
+    const { data: currentSettings, error: fetchError } = await supabase
+      .from('settings')
+      .select('id')
+      .limit(1)
+      .single();
+      
+    if (fetchError) {
+      throw fetchError;
+    }
+    
     const { data, error } = await supabase
       .from('settings')
-      .update(updates)
-      .eq('id', id)
+      .update({
+        ...settings,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', currentSettings.id)
       .select()
       .single();
       
     if (error) {
-      console.error('Error updating settings:', error);
-      return { data: null, error };
+      throw error;
     }
     
     return { data, error: null };
   } catch (error) {
-    console.error('Unexpected error updating settings:', error);
+    console.error('Error updating settings:', error);
     return { data: null, error };
   }
 }

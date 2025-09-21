@@ -49,6 +49,9 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
   const fetchPositions = async () => {
     setPositionsLoading(true);
     try {
+      // Add a small timeout to prevent rapid repeated requests
+      await new Promise(resolve => setTimeout(resolve, 300));
+      
       const { data, error } = await supabase
         .from('positions')
         .select('*')
@@ -75,7 +78,13 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
       if (import.meta.env.DEV) {
         console.log('Using mock position data due to connection issues');
       } else {
-        console.error('Production: Using fallback data due to API error');
+        // In production, throw the error to trigger retry mechanism in PositionsPage
+        if (!navigator.onLine) {
+          console.warn('User appears to be offline. Using fallback data.');
+        } else {
+          console.error('Production: API error with online connection. Using fallback data.');
+          throw error; // Re-throw to allow PositionsPage to handle retry logic
+        }
       }
     } finally {
       setPositionsLoading(false);

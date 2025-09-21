@@ -56,7 +56,7 @@ A modern, responsive web application for the Nigerian Medical Laboratory Science
    - In the Supabase dashboard, find the user in the Auth > Users section
    - Use the SQL editor to update the user's role to 'admin':
      ```sql
-     UPDATE profiles 
+     UPDATE users 
      SET role = 'admin' 
      WHERE id = 'paste-the-user-id-here';
      ```

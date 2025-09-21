@@ -12,12 +12,18 @@ const PositionsPage = () => {
   const navigate = useNavigate();
   const [fetchAttempts, setFetchAttempts] = useState(0);
   const [fetchError, setFetchError] = useState(false);
-  const MAX_FETCH_ATTEMPTS = 3;
-  useEffect(() => {
+  const MAX_FETCH_ATTEMPTS = 3;  useEffect(() => {
     // Only attempt to fetch a limited number of times
     if (fetchAttempts < MAX_FETCH_ATTEMPTS) {
       const fetchData = async () => {
         try {
+          // Add a small timeout between attempts to prevent rapid loops
+          if (fetchAttempts > 0) {
+            const backoffDelay = Math.min(Math.pow(2, fetchAttempts) * 1000, 8000); // Exponential backoff with 8s max
+            console.log(`Will retry in ${backoffDelay/1000} seconds... (Attempt ${fetchAttempts+1}/${MAX_FETCH_ATTEMPTS})`);
+            await new Promise(resolve => setTimeout(resolve, backoffDelay));
+          }
+          
           await fetchPositions();
           setFetchError(false);
           // Reset attempts count on success
@@ -26,13 +32,6 @@ const PositionsPage = () => {
           console.error("Failed to fetch positions:", error);
           setFetchError(true);
           setFetchAttempts(prev => prev + 1);
-          
-          // Add a delay between retry attempts to prevent rapid looping
-          if (fetchAttempts < MAX_FETCH_ATTEMPTS - 1) {
-            const retryDelay = 2000; // 2 seconds
-            console.log(`Will retry in ${retryDelay/1000} seconds...`);
-            await new Promise(resolve => setTimeout(resolve, retryDelay));
-          }
         }
       };
       
@@ -70,31 +69,58 @@ const PositionsPage = () => {
       </div>
     );
   }
-  
-  if (fetchError || fetchAttempts >= MAX_FETCH_ATTEMPTS) {
+    if (fetchError || fetchAttempts >= MAX_FETCH_ATTEMPTS) {
     return (
-      <div className="flex flex-col justify-center items-center min-h-[60vh] max-w-md mx-auto text-center">
+      <div className="flex flex-col justify-center items-center min-h-[60vh] max-w-md mx-auto text-center p-4">
         <motion.div 
           initial={{ scale: 0 }}
           animate={{ scale: 1 }}
-          transition={{ type: "spring" }}
+          transition={{ type: "spring", damping: 12 }}
           className="text-yellow-500 text-5xl mb-4"
         >
           <FaExclamationTriangle />
         </motion.div>
-        <h2 className="text-xl font-bold text-gray-800 mb-3">Connection Error</h2>
-        <p className="text-gray-600 mb-6">
-          We're having trouble connecting to the server. This might be due to network issues or the server may be temporarily unavailable.
-        </p>
-        <Button 
-          variant="primary"
-          onClick={() => {
-            setFetchAttempts(0);
-            setFetchError(false);
-          }}
+        <motion.h2 
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="text-xl font-bold text-gray-800 mb-3"
         >
-          Try Again
-        </Button>
+          Connection Error
+        </motion.h2>
+        <motion.p 
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.3 }}
+          className="text-gray-600 mb-3"
+        >
+          We're having trouble connecting to the server. This might be due to network issues or the server may be temporarily unavailable.
+        </motion.p>
+        <motion.p 
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.4 }}
+          className="text-gray-500 text-sm mb-6"
+        >
+          {navigator.onLine ? 
+            "Your internet connection seems to be working, but we can't reach our servers." : 
+            "You appear to be offline. Please check your internet connection."}
+        </motion.p>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.5 }}
+        >
+          <Button 
+            variant="primary"
+            onClick={() => {
+              setFetchAttempts(0);
+              setFetchError(false);
+            }}
+          >
+            Try Again
+          </Button>
+        </motion.div>
       </div>
     );
   }

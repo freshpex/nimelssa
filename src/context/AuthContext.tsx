@@ -31,7 +31,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       
       if (session) {
         const { data: userData, error } = await supabase
-          .from('profiles')
+          .from('users')
           .select('id, email, role')
           .eq('id', session.user.id)
           .single();
@@ -52,7 +52,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       async (event, session) => {
         if (event === 'SIGNED_IN' && session) {
           const { data: userData, error } = await supabase
-            .from('profiles')
+            .from('users')
             .select('id, email, role')
             .eq('id', session.user.id)
             .single();

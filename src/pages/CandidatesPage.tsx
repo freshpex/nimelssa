@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FaArrowLeft, FaPlus, FaMinus, FaVoteYea } from 'react-icons/fa';
+import { FaArrowLeft, FaPlus, FaMinus, FaVoteYea, FaExclamationTriangle } from 'react-icons/fa';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
@@ -24,19 +24,40 @@ const CandidatesPage = () => {
   } = useVoting();
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const navigate = useNavigate();
+  const [fetchAttempts, setFetchAttempts] = useState(0);
+  const [fetchError, setFetchError] = useState(false);
+  const MAX_FETCH_ATTEMPTS = 3;
 
   useEffect(() => {
     const loadData = async () => {
-      if (!selectedPosition) {
-        await fetchPositions();
-      }
-      if (positionId) {
-        await fetchCandidates(positionId);
+      if (fetchAttempts < MAX_FETCH_ATTEMPTS) {
+        try {
+          // Add exponential backoff for retries
+          if (fetchAttempts > 0) {
+            const backoffDelay = Math.min(Math.pow(2, fetchAttempts) * 1000, 8000);
+            console.log(`Retrying candidates fetch in ${backoffDelay/1000}s... (Attempt ${fetchAttempts+1}/${MAX_FETCH_ATTEMPTS})`);
+            await new Promise(resolve => setTimeout(resolve, backoffDelay));
+          }
+
+          if (!selectedPosition) {
+            await fetchPositions();
+          }
+          if (positionId) {
+            await fetchCandidates(positionId);
+          }
+          // Reset on success
+          setFetchError(false);
+          setFetchAttempts(0);
+        } catch (error) {
+          console.error("Failed to fetch candidates data:", error);
+          setFetchError(true);
+          setFetchAttempts(prev => prev + 1);
+        }
       }
     };
     
     loadData();
-  }, [positionId, selectedPosition, fetchCandidates, fetchPositions]);
+  }, [positionId, selectedPosition, fetchCandidates, fetchPositions, fetchAttempts]);
 
   const handleSelectCandidate = (candidate: any) => {
     selectCandidate(candidate === selectedCandidate ? null : candidate);
@@ -84,7 +105,8 @@ const CandidatesPage = () => {
     hidden: { opacity: 0, y: 20 },
     show: { opacity: 1, y: 0 }
   };
-  if (candidatesLoading) {
+
+  if (candidatesLoading && fetchAttempts < MAX_FETCH_ATTEMPTS) {
     return (
       <div className="flex justify-center items-center min-h-[60vh]">
         <LoadingSpinner 
@@ -93,6 +115,58 @@ const CandidatesPage = () => {
           text="Loading candidates..." 
           className="text-center" 
         />
+      </div>
+    );
+  }
+  
+  if (fetchError || fetchAttempts >= MAX_FETCH_ATTEMPTS) {
+    return (
+      <div className="flex flex-col justify-center items-center min-h-[60vh] max-w-md mx-auto text-center p-4">
+        <motion.div 
+          initial={{ scale: 0 }}
+          animate={{ scale: 1 }}
+          transition={{ type: "spring", damping: 12 }}
+          className="text-yellow-500 text-5xl mb-4"
+        >
+          <FaExclamationTriangle />
+        </motion.div>
+        <motion.h2 
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="text-xl font-bold text-gray-800 mb-3"
+        >
+          Connection Error
+        </motion.h2>
+        <motion.p 
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.3 }}
+          className="text-gray-600 mb-3"
+        >
+          We're having trouble loading the candidates. This might be due to network issues or the server may be temporarily unavailable.
+        </motion.p>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.5 }}
+          className="flex flex-col sm:flex-row gap-3"
+        >
+          <Button 
+            variant="primary"
+            onClick={() => {
+              setFetchAttempts(0);
+              setFetchError(false);
+            }}
+          >
+            Try Again
+          </Button>
+          <Link to="/vote">
+            <Button variant="secondary">
+              Back to Positions
+            </Button>
+          </Link>
+        </motion.div>
       </div>
     );
   }

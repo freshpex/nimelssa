@@ -5,6 +5,7 @@ import { FaHome, FaVoteYea, FaChartBar, FaUserShield, FaSignOutAlt, FaBars, FaTi
 import { useAuth } from '../../context/AuthContext';
 import NimelsaLogo from '../ui/NimelsaLogo';
 import InstallPwaButton from '../InstallPwaButton';
+import NetworkStatusBanner from '../NetworkStatusBanner';
 import type { ReactNode } from 'react';
 
 interface NavbarProps {
@@ -232,7 +233,9 @@ const Layout = ({ children }: LayoutProps) => {
     return (
     <div className="min-h-screen bg-background flex flex-col">
       <Navbar onOpenSidebar={openSidebar} />
-      <Sidebar isOpen={sidebarOpen} onClose={closeSidebar} />      <motion.main 
+      <Sidebar isOpen={sidebarOpen} onClose={closeSidebar} />      
+      <NetworkStatusBanner />
+      <motion.main 
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.5 }}

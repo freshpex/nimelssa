@@ -3,4 +3,4 @@ User-agent: *
 Allow: /
 
 # Sitemap location
-Sitemap: https://nimelssa-voting.com/sitemap.xml
+Sitemap: https://aaunimelssa.vercel.app/sitemap.xml

@@ -7,8 +7,8 @@
   Create tables
 */
 
--- Profiles table for users
-CREATE TABLE profiles (
+-- users table for users
+CREATE TABLE users (
   id UUID PRIMARY KEY REFERENCES auth.users ON DELETE CASCADE,
   email TEXT UNIQUE,
   role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user')),
@@ -84,17 +84,17 @@ VALUES (100, true, true);
 */
 
 -- Enable RLS
-ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE positions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE candidates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE votes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE settings ENABLE ROW LEVEL SECURITY;
 
--- Profiles policies
-CREATE POLICY "Public profiles are viewable by everyone" ON profiles
+-- users policies
+CREATE POLICY "Public users are viewable by everyone" ON users
   FOR SELECT USING (true);
 
-CREATE POLICY "Users can update their own profiles" ON profiles
+CREATE POLICY "Users can update their own users" ON users
   FOR UPDATE USING (auth.uid() = id);
 
 -- Positions policies
@@ -103,17 +103,17 @@ CREATE POLICY "Positions are viewable by everyone" ON positions
 
 CREATE POLICY "Only admins can insert positions" ON positions
   FOR INSERT WITH CHECK (
-    EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')
+    EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
   );
 
 CREATE POLICY "Only admins can update positions" ON positions
   FOR UPDATE USING (
-    EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')
+    EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
   );
 
 CREATE POLICY "Only admins can delete positions" ON positions
   FOR DELETE USING (
-    EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')
+    EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
   );
 
 -- Candidates policies
@@ -122,17 +122,17 @@ CREATE POLICY "Candidates are viewable by everyone" ON candidates
 
 CREATE POLICY "Only admins can insert candidates" ON candidates
   FOR INSERT WITH CHECK (
-    EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')
+    EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
   );
 
 CREATE POLICY "Only admins can update candidates" ON candidates
   FOR UPDATE USING (
-    EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')
+    EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
   );
 
 CREATE POLICY "Only admins can delete candidates" ON candidates
   FOR DELETE USING (
-    EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')
+    EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
   );
 
 -- Votes policies
@@ -144,12 +144,12 @@ CREATE POLICY "Anyone can insert votes" ON votes
 
 CREATE POLICY "Only admins can update votes" ON votes
   FOR UPDATE USING (
-    EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')
+    EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
   );
 
 CREATE POLICY "Only admins can delete votes" ON votes
   FOR DELETE USING (
-    EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')
+    EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
   );
 
 -- Settings policies
@@ -158,7 +158,7 @@ CREATE POLICY "Settings are viewable by everyone" ON settings
 
 CREATE POLICY "Only admins can update settings" ON settings
   FOR UPDATE USING (
-    EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')
+    EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
   );
 
 /*

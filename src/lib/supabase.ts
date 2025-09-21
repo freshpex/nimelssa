@@ -1,8 +1,13 @@
 import { createClient } from '@supabase/supabase-js';
 
-// Replace these with your actual Supabase URL and anon key
+// Get Supabase URL and key from environment variables
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+
+// Check for placeholder values to prevent unnecessary fetch errors
+if (!supabaseUrl || supabaseUrl.includes('your-project-url') || !supabaseAnonKey || supabaseAnonKey === 'your-anon-key') {
+  console.warn('Invalid Supabase configuration detected. Check your .env or .env.local files.');
+}
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 

@@ -7,37 +7,63 @@ import Card from '../components/ui/Card';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
 import { useVoting } from '../context/VotingContext';
 
-const PositionsPage = () => {
-  const { positions, positionsLoading, fetchPositions, selectPosition } = useVoting();
+const PositionsPage = () => {  const { positions, positionsLoading: contextLoading, fetchPositions, selectPosition } = useVoting();
+  const [positionsLoading, setPositionsLoading] = useState(contextLoading);
   const navigate = useNavigate();
   const [fetchAttempts, setFetchAttempts] = useState(0);
   const [fetchError, setFetchError] = useState(false);
-  const MAX_FETCH_ATTEMPTS = 3;  useEffect(() => {
-    // Only attempt to fetch a limited number of times
-    if (fetchAttempts < MAX_FETCH_ATTEMPTS) {
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
+  const MAX_FETCH_ATTEMPTS = 3;
+    // Keep our local loading state in sync with context loading state
+  useEffect(() => {
+    setPositionsLoading(contextLoading);
+  }, [contextLoading]);
+
+  useEffect(() => {
+    // Only run this effect once on initial mount
+    if (isInitialLoad) {
+      setIsInitialLoad(false);
+      
       const fetchData = async () => {
         try {
-          // Add a small timeout between attempts to prevent rapid loops
-          if (fetchAttempts > 0) {
-            const backoffDelay = Math.min(Math.pow(2, fetchAttempts) * 1000, 8000); // Exponential backoff with 8s max
-            console.log(`Will retry in ${backoffDelay/1000} seconds... (Attempt ${fetchAttempts+1}/${MAX_FETCH_ATTEMPTS})`);
-            await new Promise(resolve => setTimeout(resolve, backoffDelay));
-          }
-          
           await fetchPositions();
           setFetchError(false);
-          // Reset attempts count on success
           setFetchAttempts(0);
         } catch (error) {
           console.error("Failed to fetch positions:", error);
           setFetchError(true);
-          setFetchAttempts(prev => prev + 1);
+          setFetchAttempts(1); // Start at 1 for the first failure
         }
       };
       
       fetchData();
     }
-  }, [fetchPositions, fetchAttempts]);
+  }, [fetchPositions, isInitialLoad]);
+  
+  // Handle retry attempts separately
+  const handleRetry = async () => {
+    if (fetchAttempts < MAX_FETCH_ATTEMPTS) {
+      try {
+        setFetchError(false);
+        setPositionsLoading(true);
+        
+        // Add backoff delay before retry
+        const backoffDelay = Math.min(Math.pow(2, fetchAttempts) * 1000, 8000);
+        console.log(`Will retry in ${backoffDelay/1000} seconds... (Attempt ${fetchAttempts+1}/${MAX_FETCH_ATTEMPTS})`);
+        await new Promise(resolve => setTimeout(resolve, backoffDelay));
+        
+        await fetchPositions();
+        setFetchError(false);
+        setFetchAttempts(0); // Reset on success
+      } catch (error) {
+        console.error("Retry failed:", error);
+        setFetchError(true);
+        setFetchAttempts(prev => prev + 1);
+      } finally {
+        setPositionsLoading(false);
+      }
+    }
+  };
 
   const handleSelectPosition = (position: any) => {
     selectPosition(position);
@@ -53,17 +79,21 @@ const PositionsPage = () => {
       }
     }
   };
-
+  // LOADING STATE
   const item = {
     hidden: { opacity: 0, y: 20 },
     show: { opacity: 1, y: 0 }
-  };  if (positionsLoading && fetchAttempts < MAX_FETCH_ATTEMPTS) {
+  };
+  
+  // Only show loading spinner on initial load or during intentional retries
+  // This prevents the blinking effect when API calls fail repeatedly
+  if ((positionsLoading && isInitialLoad) || (positionsLoading && fetchAttempts > 0 && fetchAttempts < MAX_FETCH_ATTEMPTS)) {
     return (
       <div className="flex justify-center items-center min-h-[60vh]">
         <LoadingSpinner 
           size="lg" 
           variant="dots" 
-          text="Loading positions..." 
+          text={`Loading positions${fetchAttempts > 0 ? ` (Attempt ${fetchAttempts}/${MAX_FETCH_ATTEMPTS})` : ''}...`} 
           className="text-center" 
         />
       </div>
@@ -110,13 +140,9 @@ const PositionsPage = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.5 }}
-        >
-          <Button 
+        >          <Button 
             variant="primary"
-            onClick={() => {
-              setFetchAttempts(0);
-              setFetchError(false);
-            }}
+            onClick={handleRetry}
           >
             Try Again
           </Button>
@@ -127,6 +153,7 @@ const PositionsPage = () => {
 
   return (
     <div className="max-w-5xl mx-auto">
+      {/* MAIN STATE */}
       <div className="mb-8">
         <Link to="/" className="inline-flex items-center text-accent hover:underline mb-4">
           <FaArrowLeft className="mr-2" /> Back to Home

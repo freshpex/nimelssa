@@ -29,9 +29,9 @@ const ProtectedRoute = ({ children }: { children: ReactElement }) => {
         />
     </>;
   }
-  
   if (!user || !user.role || user.role !== 'admin') {
-    return <Navigate to="/login" replace state={{ from: window.location }} />;
+    // Use only the pathname string instead of the whole window.location object
+    return <Navigate to="/login" replace state={{ from: window.location.pathname }} />;
   }
   
   return children;

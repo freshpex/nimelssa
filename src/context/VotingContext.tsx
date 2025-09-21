@@ -44,11 +44,31 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
   
   const [votes, setVotes] = useState<Vote[]>([]);
   const [votesLoading, setVotesLoading] = useState(true);
+    const totalAmount = voteCount * amountPerVote;
+    // Add state to track last fetch time to prevent blinking
+  const [lastFetchAttempt, setLastFetchAttempt] = useState<number>(0);
+  const MIN_FETCH_INTERVAL = 3000; // Minimum 3 seconds between fetch attempts
   
-  const totalAmount = voteCount * amountPerVote;
   const fetchPositions = async () => {
+    // Prevent rapid re-fetches which cause blinking UI
+    const now = Date.now();
+    if (now - lastFetchAttempt < MIN_FETCH_INTERVAL) {
+      console.log('Skipping fetch, too soon since last attempt');
+      return;
+    }
+    
+    setLastFetchAttempt(now);
     setPositionsLoading(true);
     try {
+      // Check if we have valid environment variables
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+      
+      if (!supabaseUrl || supabaseUrl.includes('your-project-url') || 
+          !supabaseAnonKey || supabaseAnonKey === 'your-anon-key') {
+        throw new Error('Invalid Supabase configuration');
+      }
+
       // Add a small timeout to prevent rapid repeated requests
       await new Promise(resolve => setTimeout(resolve, 300));
       
@@ -78,21 +98,27 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
       if (import.meta.env.DEV) {
         console.log('Using mock position data due to connection issues');
       } else {
-        // In production, throw the error to trigger retry mechanism in PositionsPage
+        // In production, use fallback data without re-throwing the error
         if (!navigator.onLine) {
           console.warn('User appears to be offline. Using fallback data.');
         } else {
           console.error('Production: API error with online connection. Using fallback data.');
-          throw error; // Re-throw to allow PositionsPage to handle retry logic
+          // Don't throw error to prevent infinite retry loops
         }
       }
     } finally {
       setPositionsLoading(false);
-    }
-  };
-    const fetchCandidates = async (positionId?: string) => {
+    }  };
+  
+  const fetchCandidates = async (positionId?: string) => {
     setCandidatesLoading(true);
     try {
+      // Check environment variables
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      if (!supabaseUrl || supabaseUrl.includes('your-project-url')) {
+        throw new Error('Invalid Supabase configuration');
+      }
+      
       let query = supabase.from('candidates').select('*');
       
       if (positionId) {
@@ -124,10 +150,15 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
       setCandidatesLoading(false);
     }
   };
-  
-  const fetchVotes = async () => {
+    const fetchVotes = async () => {
     setVotesLoading(true);
     try {
+      // Check environment variables
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      if (!supabaseUrl || supabaseUrl.includes('your-project-url')) {
+        throw new Error('Invalid Supabase configuration');
+      }
+      
       const { data, error } = await supabase
         .from('votes')
         .select('*')
@@ -140,6 +171,8 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
       }
     } catch (error) {
       console.error('Error fetching votes:', error);
+      // Use mock votes data if needed
+      setVotes([]);
     } finally {
       setVotesLoading(false);
     }
@@ -162,7 +195,13 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
       return { error: 'Invalid vote data' };
     }
     
-    try {
+  try {
+      // Check environment variables
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      if (!supabaseUrl || supabaseUrl.includes('your-project-url')) {
+        throw new Error('Invalid Supabase configuration');
+      }
+      
       // 1. Record the vote
       const { error: voteError } = await supabase.from('votes').insert({
         candidate_id: selectedCandidate.id,
@@ -201,11 +240,26 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
       return { error };
     }
   };
-  
-  // Initial data fetch
+    // Initial data fetch
   useEffect(() => {
-    fetchPositions();
-    fetchVotes();
+    // Only fetch on initial load and when environment variables are properly set
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+    
+    if (supabaseUrl && !supabaseUrl.includes('your-project-url') && 
+        supabaseAnonKey && supabaseAnonKey !== 'your-anon-key') {
+      fetchPositions();
+      fetchVotes();
+    } else {
+      console.warn('Skipping initial data fetch due to invalid Supabase configuration');
+      // Set mock data instead of triggering API calls that will fail
+      setPositions([
+        { id: '1', title: 'President', description: 'NIMELSSA President', created_at: new Date().toISOString() },
+        { id: '2', title: 'Vice President', description: 'NIMELSSA Vice President', created_at: new Date().toISOString() },
+        { id: '3', title: 'General Secretary', description: 'NIMELSSA General Secretary', created_at: new Date().toISOString() }
+      ]);
+      setPositionsLoading(false);
+    }
   }, []);
   
   return (

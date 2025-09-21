@@ -10,10 +10,12 @@ import { useForm } from '../hooks/useForm';
 
 const LoginPage = () => {
   const { user, signIn, loading } = useAuth();
-  const [authError, setAuthError] = useState('');
-  const location = useLocation();
+  const [authError, setAuthError] = useState('');  const location = useLocation();
   
-  const from = location.state?.from?.pathname || '/admin';
+  // Handle from path safely - it could be a string or an object depending on how Navigation was used
+  const from = typeof location.state?.from === 'string' 
+    ? location.state.from 
+    : location.state?.from?.pathname || '/admin';
   
   const { values, errors, handleChange, handleBlur, handleSubmit, isSubmitting } = useForm({
     email: '',

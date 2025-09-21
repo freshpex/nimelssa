@@ -6,12 +6,18 @@ export function useForm<T extends Record<string, any>>(initialValues: T, validat
   const [errors, setErrors] = useState<Partial<Record<keyof T, string>>>({});
   const [touched, setTouched] = useState<Partial<Record<keyof T, boolean>>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-
   // Validate whenever values change and we have a validation function
   useEffect(() => {
     if (validate) {
+      // Use JSON.stringify to perform a deep comparison of values
+      // This prevents infinite loops when objects look different but have the same content
       const validationErrors = validate(values);
-      setErrors(validationErrors);
+      // Only update errors state if they're actually different
+      setErrors((prevErrors) => {
+        const prevErrorsJSON = JSON.stringify(prevErrors);
+        const newErrorsJSON = JSON.stringify(validationErrors);
+        return prevErrorsJSON !== newErrorsJSON ? validationErrors : prevErrors;
+      });
     }
   }, [values, validate]);
 

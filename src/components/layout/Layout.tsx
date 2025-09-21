@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { FaHome, FaVoteYea, FaChartBar, FaUserShield, FaSignOutAlt, FaBars, FaTimes } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthContext';
 import NimelsaLogo from '../ui/NimelsaLogo';
+import InstallPwaButton from '../InstallPwaButton';
 import type { ReactNode } from 'react';
 
 interface NavbarProps {
@@ -186,14 +187,23 @@ const Layout = ({ children }: LayoutProps) => {
   
   const openSidebar = () => setSidebarOpen(true);
   const closeSidebar = () => setSidebarOpen(false);
-  
-  return (
-    <div className="min-h-screen bg-background">
+    return (
+    <div className="min-h-screen bg-background flex flex-col">
       <Navbar onOpenSidebar={openSidebar} />
       <Sidebar isOpen={sidebarOpen} onClose={closeSidebar} />
-      <main className="container mx-auto px-4 pt-20 pb-10">
+      <main className="container mx-auto px-4 pt-20 pb-10 flex-grow">
         {children}
       </main>
+      <footer className="bg-white border-t py-4">
+        <div className="container mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-4">
+          <div className="text-sm text-gray-600">
+            © {new Date().getFullYear()} NIMELSSA Voting Platform. All rights reserved.
+          </div>
+          <div className="flex items-center">
+            <InstallPwaButton />
+          </div>
+        </div>
+      </footer>
     </div>
   );
 };

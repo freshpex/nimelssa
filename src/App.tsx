@@ -1,5 +1,5 @@
 import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
-import type { ReactElement } from 'react';
+import { useState, useEffect, type ReactElement } from 'react';
 import { AuthProvider } from './context/AuthContext';
 import { VotingProvider } from './context/VotingContext';
 import Layout from './components/layout/Layout';
@@ -12,6 +12,7 @@ import AdminPage from './pages/AdminPage';
 import LoginPage from './pages/LoginPage';
 import NotFoundPage from './pages/NotFoundPage';
 import { useAuth } from './context/AuthContext';
+import SplashScreen from './components/SplashScreen';
 // Protected route wrapper
 const ProtectedRoute = ({ children }: { children: ReactElement }) => {
   const { user, loading } = useAuth();
@@ -28,10 +29,22 @@ const ProtectedRoute = ({ children }: { children: ReactElement }) => {
 };
 
 function App() {
+  const [showSplash, setShowSplash] = useState(true);
+  
+  useEffect(() => {
+    // Hide splash screen after 2.5 seconds
+    const timer = setTimeout(() => {
+      setShowSplash(false);
+    }, 2500);
+    
+    return () => clearTimeout(timer);
+  }, []);
+  
   return (
     <Router>
       <AuthProvider>
         <VotingProvider>
+          {showSplash && <SplashScreen />}
           <Layout>
             <Routes>
               <Route path="/" element={<HomePage />} />

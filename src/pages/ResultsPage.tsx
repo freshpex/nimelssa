@@ -6,10 +6,17 @@ import EmptyState from '../components/ui/EmptyState';
 import { useVoting } from '../context/VotingContext';
 
 const ResultsPage = () => {
-  const { fetchPositions, positions, positionsLoading, fetchCandidates, connectionState, retryAttempts } = useVoting();
+  const { 
+    fetchPositions, 
+    positions, 
+    positionsLoading, 
+    fetchCandidates, 
+    candidates,
+    candidatesLoading,
+    connectionState, 
+    retryAttempts 
+  } = useVoting();
   const [selectedPositionId, setSelectedPositionId] = useState<string | null>(null);
-  const [candidates, setCandidates] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
   useEffect(() => {
@@ -26,44 +33,21 @@ const ResultsPage = () => {
     const fetchCandidatesForPosition = async () => {
       if (!selectedPositionId) return;
       
-      setLoading(true);
       setError(null);
       
       try {
-        // First try to use the VotingContext candidates if available
+        // Use VotingContext to fetch candidates - this handles Supabase integration properly
         await fetchCandidates(selectedPositionId);
         
-        // If we're offline or have connection issues, show appropriate message
+        // Handle connection state messages
         if (connectionState === 'offline') {
           setError('You are currently offline. Showing cached data.');
         } else if (connectionState === 'reconnecting') {
           setError(`Reconnecting... (Attempt ${retryAttempts})`);
         }
-        
-        // For now, we'll use the API endpoint as fallback
-        try {
-          const response = await fetch(`/api/candidates?positionId=${selectedPositionId}`);
-          if (response.ok) {
-            const { data } = await response.json();
-            setCandidates(data || []);
-            setError(null);
-          } else {
-            throw new Error(`API responded with status ${response.status}`);
-          }
-        } catch (apiError) {
-          console.error('API error fetching candidates:', apiError);
-          // Set empty array instead of mock data
-          setCandidates([]);
-          
-          if (connectionState === 'online') {
-            setError('Unable to load current results. Showing sample data.');
-          }
-        }
       } catch (error) {
         console.error('Error fetching candidates:', error);
         setError('Failed to load candidates. Please try again.');
-      } finally {
-        setLoading(false);
       }
     };
     
@@ -166,7 +150,7 @@ const ResultsPage = () => {
                   {selectedPosition ? selectedPosition.description : ''}
                 </p>
               </div>
-                {loading ? (
+              {candidatesLoading ? (
                 <div className="flex justify-center py-12">
                   <LoadingSpinner 
                     size="md" 

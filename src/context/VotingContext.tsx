@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import type { Position, Candidate, Vote } from '../lib/supabase';
 import type { ReactNode } from 'react';
+import { timeApiCall } from '../lib/performance';
 
 type VotingContextType = {
   positions: Position[];
@@ -94,9 +95,10 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
           throw new Error('Invalid Supabase configuration');
         }
 
-        // Add timeout to prevent hanging requests
+        // Add timeout to prevent hanging requests and track performance
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+        const stopTiming = timeApiCall('fetch_positions');
 
         try {
           const { data, error } = await supabase
@@ -106,6 +108,7 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
             .abortSignal(controller.signal);
             
           clearTimeout(timeoutId);
+          stopTiming();
           
           if (error) {
             console.error('Supabase error fetching positions:', error);
@@ -116,6 +119,7 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
           }
         } catch (fetchError) {
           clearTimeout(timeoutId);
+          stopTiming();
           throw fetchError;
         }
       } catch (error) {

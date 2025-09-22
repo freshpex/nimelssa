@@ -262,6 +262,55 @@ export async function createCandidate(candidate: Omit<Candidate, 'id' | 'created
 }
 
 /**
+ * Update an existing candidate
+ * @param {string} id Candidate ID
+ * @param {Partial<Candidate>} updates Candidate updates
+ * @returns {Promise<{data: Candidate | null, error: Error | null}>}
+ */
+export async function updateCandidate(id: string, updates: Partial<Candidate>) {
+  try {
+    const { data, error } = await supabase
+      .from('candidates')
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single();
+      
+    if (error) {
+      throw error;
+    }
+    
+    return { data, error: null };
+  } catch (error) {
+    console.error('Error updating candidate:', error);
+    return { data: null, error };
+  }
+}
+
+/**
+ * Delete a candidate
+ * @param {string} id Candidate ID
+ * @returns {Promise<{success: boolean, error: Error | null}>}
+ */
+export async function deleteCandidate(id: string) {
+  try {
+    const { error } = await supabase
+      .from('candidates')
+      .delete()
+      .eq('id', id);
+      
+    if (error) {
+      throw error;
+    }
+    
+    return { success: true, error: null };
+  } catch (error) {
+    console.error('Error deleting candidate:', error);
+    return { success: false, error };
+  }
+}
+
+/**
  * Update application settings
  * @param {Object} settings Settings to update
  * @returns {Promise<{data: any | null, error: Error | null}>}

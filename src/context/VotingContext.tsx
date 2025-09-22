@@ -228,7 +228,7 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
       }
     } catch (error) {
       console.error('Error fetching votes:', error);
-      // Use mock votes data if needed
+      // Set empty array instead of mock data
       setVotes([]);
     } finally {
       setVotesLoading(false);

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import Card from '../components/ui/Card';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
+import EmptyState from '../components/ui/EmptyState';
 import { useVoting } from '../context/VotingContext';
 
 const ResultsPage = () => {
@@ -51,13 +52,8 @@ const ResultsPage = () => {
           }
         } catch (apiError) {
           console.error('API error fetching candidates:', apiError);
-          // Use mock data as fallback
-          setCandidates([
-            { id: '1', name: 'John Doe', votes: 145, image_url: null },
-            { id: '2', name: 'Jane Smith', votes: 120, image_url: null },
-            { id: '3', name: 'Alex Johnson', votes: 98, image_url: null },
-            { id: '4', name: 'Sarah Williams', votes: 76, image_url: null },
-          ]);
+          // Set empty array instead of mock data
+          setCandidates([]);
           
           if (connectionState === 'online') {
             setError('Unable to load current results. Showing sample data.');
@@ -134,10 +130,9 @@ const ResultsPage = () => {
       </motion.div>
       
       {positions.length === 0 ? (
-        <Card variant="bordered" className="p-8 text-center">
-          <h3 className="text-xl font-semibold mb-2">No Results Available</h3>
-          <p className="text-gray-600">There are currently no positions or results to display.</p>
-        </Card>
+        <EmptyState
+          type="results"
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
           <div className="md:col-span-1">
@@ -182,7 +177,11 @@ const ResultsPage = () => {
               ) : (
                 <div className="space-y-6">
                   {candidates.length === 0 ? (
-                    <p className="text-center py-8 text-gray-600">No candidates found for this position.</p>
+                    <EmptyState
+                      type="candidates"
+                      title="No Results Available"
+                      description="No candidates found for this position."
+                    />
                   ) : (
                     candidates
                       .sort((a, b) => b.votes - a.votes)

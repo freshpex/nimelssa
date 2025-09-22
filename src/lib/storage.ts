@@ -25,17 +25,32 @@ export async function uploadImage(
     // Check if bucket exists by listing buckets
     console.log(`Checking if bucket "${BUCKET_NAME}" exists...`);
     try {
-      // We can check if the bucket exists by attempting to list files in it
-      const { data: bucketCheck, error: bucketError } = await supabase.storage.from(BUCKET_NAME).list();
+      // First, check if we can communicate with Supabase at all
+      const testCall = await supabase.from('positions').select('count', { count: 'exact', head: true });
+      console.log('API connectivity test:', testCall ? 'OK' : 'Failed');
       
-      if (bucketError) {
-        console.error('Bucket check error:', bucketError);
-        return { url: null, error: `Storage bucket issue: ${bucketError.message}` };
+      try {
+        // Now try to list files in the bucket
+        const { data: bucketCheck, error: bucketError } = await supabase.storage.from(BUCKET_NAME).list('', {
+          limit: 1,
+          offset: 0,
+        });
+        
+        if (bucketError) {
+          console.error('Bucket check error:', bucketError);
+          // Continue anyway to see what happens with direct upload
+          console.log('Continuing with upload attempt despite bucket error...');
+        } else {
+          console.log(`Bucket check success, found ${bucketCheck?.length || 0} items`);
+        }
+      } catch (bucketError) {
+        console.error('Exception checking bucket:', bucketError);
+        // Continue anyway
+        console.log('Continuing with upload attempt despite exception...');
       }
-      
-      console.log(`Bucket check success, found ${bucketCheck?.length || 0} items`);
-    } catch (bucketCheckError) {
-      console.error('Error checking bucket:', bucketCheckError);
+    } catch (connectionError) {
+      console.error('API connection error:', connectionError);
+      // Continue anyway - don't block upload
     }
 
     // Validate file type

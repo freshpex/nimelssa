@@ -347,25 +347,56 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
   // Monitor online/offline to improve recovery
   useEffect(() => {
     const onOnline = () => {
+      console.log('Network connection restored, refreshing data...');
       setConnectionState('online');
-      // Opportunistically refresh lightweight data
-      fetchPositions();
-      if (selectedPosition) {
-        fetchCandidates(selectedPosition.id);
+      
+      // Delay the refetch slightly to ensure the connection is stable
+      setTimeout(() => {
+        // Opportunistically refresh lightweight data
+        fetchPositions();
+        if (selectedPosition) {
+          fetchCandidates(selectedPosition.id);
+        }
+        fetchVotes();
+      }, 500);
+    };
+    
+    const onOffline = () => {
+      console.log('Network connection lost');
+      setConnectionState('offline');
+    };
+    
+    // Set up visibility change handler to refresh data when tab becomes visible again
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        console.log('Tab became visible, checking data freshness...');
+        const now = Date.now();
+        // Only refresh if it's been more than 30 seconds since the last fetch
+        if (now - lastFetchAttempt > 30000) {
+          fetchPositions();
+          if (selectedPosition) {
+            fetchCandidates(selectedPosition.id);
+          }
+        }
       }
     };
-    const onOffline = () => setConnectionState('offline');
+    
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      
       // Abort any in-flight candidate request on unmount
       if (candidatesAbortRef.current) {
         candidatesAbortRef.current.abort();
+        candidatesAbortRef.current = null;
       }
     };
-  }, [selectedPosition]);
+  }, [selectedPosition, lastFetchAttempt]);
   
   return (
     <VotingContext.Provider value={{

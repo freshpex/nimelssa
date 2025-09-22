@@ -62,6 +62,7 @@ const CandidatesTab = ({
   });
   const [formLoading, setFormLoading] = useState(false);
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const handleOpenForm = (candidate?: Candidate) => {
     if (candidate) {
@@ -94,35 +95,69 @@ const CandidatesTab = ({
     if (!onAddCandidate && !onUpdateCandidate) return;
 
     // First check if image is still uploading
-    if (document.querySelector('.animate-spin')) {
+    const spinnerElements = document.querySelectorAll('.animate-spin');
+    if (spinnerElements && spinnerElements.length > 0) {
       console.warn('Image still uploading, delaying form submission');
       alert('Please wait for image upload to complete');
       return;
     }
 
+    // Disable form and buttons to prevent multiple submissions
     setFormLoading(true);
+
     try {
       console.log('Submitting form with data:', formData);
       
+      let result;
+      
       if (editingCandidate && onUpdateCandidate) {
-        await onUpdateCandidate(editingCandidate.id, {
+        console.log('Updating existing candidate:', editingCandidate.id);
+        result = await onUpdateCandidate(editingCandidate.id, {
           name: formData.name,
           position_id: formData.position,
           bio: formData.bio,
           image_url: formData.image_url || undefined,
         });
       } else if (onAddCandidate) {
-        await onAddCandidate({
+        console.log('Creating new candidate');
+        result = await onAddCandidate({
           name: formData.name,
           position_id: formData.position,
           bio: formData.bio,
           image_url: formData.image_url || undefined,
         });
       }
-      setShowForm(false);
+      
+      console.log('Operation completed, result:', result);
+      
+      // Show success message briefly before closing modal
+      const action = editingCandidate ? 'updated' : 'added';
+      setSuccessMessage(`Candidate successfully ${action}!`);
+      
+      // Close modal and reset form after a brief delay to show success message
+      setTimeout(() => {
+        console.log('Closing form modal');
+        setShowForm(false);
+        setSuccessMessage(null);
+        
+        // Reset form data for next time
+        setFormData({
+          name: '',
+          position: '',
+          bio: '',
+          image_url: null,
+        });
+      }, 1000);
     } catch (error) {
       console.error('Error saving candidate:', error);
-      alert(`Error saving candidate: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      // Display user-friendly error
+      const errorMessage = error instanceof Error 
+        ? error.message 
+        : typeof error === 'string' 
+          ? error 
+          : 'Unknown error occurred';
+      
+      alert(`Error saving candidate: ${errorMessage}`);
     } finally {
       setFormLoading(false);
     }
@@ -247,7 +282,12 @@ const CandidatesTab = ({
               animate={{ opacity: 0.5 }}
               exit={{ opacity: 0 }}
               className="fixed inset-0 bg-black z-40"
-              onClick={() => setShowForm(false)}
+              onClick={() => {
+                // Only allow closing via backdrop if not in the middle of saving
+                if (!formLoading) {
+                  setShowForm(false);
+                }
+              }}
             />
             
             <motion.div
@@ -271,6 +311,7 @@ const CandidatesTab = ({
                     fullWidth
                     placeholder="Full name of the candidate"
                     required
+                    disabled={formLoading}
                   />
                   
                   <div>
@@ -284,6 +325,7 @@ const CandidatesTab = ({
                       onChange={handleChange}
                       className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
                       required
+                      disabled={formLoading}
                     >
                       <option value="">Select a position</option>
                       {positions.map(position => (
@@ -304,6 +346,7 @@ const CandidatesTab = ({
                       className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
                       rows={3}
                       placeholder="Brief bio of the candidate"
+                      disabled={formLoading}
                     />
                   </div>
                   
@@ -321,25 +364,34 @@ const CandidatesTab = ({
                     />
                   </div>
                   
+                  {/* Success message */}
+                  {successMessage && (
+                    <div className="bg-green-50 p-3 rounded-md text-green-700 text-center mb-2 mt-2">
+                      {successMessage}
+                    </div>
+                  )}
+                  
                   <div className="flex justify-end space-x-3 pt-4">
                     <Button 
                       type="button"
                       variant="outline" 
-                      onClick={() => setShowForm(false)}
-                      disabled={formLoading}
+                      onClick={() => !formLoading && setShowForm(false)}
+                      disabled={formLoading || successMessage !== null}
                     >
                       Cancel
                     </Button>
                     <Button 
                       type="submit"
                       variant="primary"
-                      disabled={formLoading}
+                      disabled={formLoading || successMessage !== null}
                     >
                       {formLoading ? (
                         <>
                           <LoadingSpinner size="sm" className="mr-2" />
                           Saving...
                         </>
+                      ) : successMessage ? (
+                        'Done!'
                       ) : (
                         editingCandidate ? 'Update Candidate' : 'Save Candidate'
                       )}

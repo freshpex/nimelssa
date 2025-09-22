@@ -33,98 +33,132 @@ const AdminPage = () => {
     enableVoting: true,
     showResults: true,
   });
-    // Load data from API when component mounts
-  useEffect(() => {
-    const loadAdminData = async () => {
+    // Function to load admin data
+  const loadAdminData = async (showLoadingIndicator = true) => {
+    if (showLoadingIndicator) {
       setIsLoading(true);
-      try {
-        // Import API functions
-        const { 
-          fetchPositions, 
-          fetchCandidatesWithPositions, 
-          fetchVotesWithDetails,
-          getAdminStats,
-          getSettings
-        } = await import('../lib/api');
-        
-        // Execute all API calls in parallel for better performance
-        const [
-          positionsResponse, 
-          candidatesResponse, 
-          votesResponse, 
-          statsResponse, 
-          settingsResponse
-        ] = await Promise.all([
-          fetchPositions(),
-          fetchCandidatesWithPositions(),
-          fetchVotesWithDetails(),
-          getAdminStats(),
-          getSettings()
-        ]);
-        
-        // Handle positions data
-        if (positionsResponse.data) {
-          setPositions(positionsResponse.data);
-        } else {
-          console.warn('Failed to load positions data');
-          setPositions([]);
-        }
-        
-        // Handle candidates data
-        if (candidatesResponse.data) {
-          // Enrich candidates with position title for UI consistency even if join isn't returned
-          const positionsMap = new Map(
-            (positionsResponse.data || []).map((p: any) => [p.id, p])
-          );
-          const enriched = candidatesResponse.data.map((c: any) => ({
-            ...c,
-            positions: c.positions ?? (positionsMap.get(c.position_id)
-              ? { title: positionsMap.get(c.position_id).title }
-              : undefined)
-          }));
-          setCandidates(enriched);
-        } else {
-          console.warn('Failed to load candidates data');
-          setCandidates([]);
-        }
-        
-        // Handle votes/transactions data
-        if (votesResponse.data) {
-          setTransactions(votesResponse.data);
-        } else {
-          console.warn('Failed to load votes data');
-          setTransactions([]);
-        }
-        
-        // Handle stats data
-        if (statsResponse.data) {
-          setStats(statsResponse.data);
-        } else {
-          console.warn('Failed to load stats data');
-          setStats({
-            totalVotes: 0,
-            totalRevenue: 0,
-            positionCount: 0,
-            candidateCount: 0
-          });
-        }
-        
-        // Handle settings data
-        if (settingsResponse.data) {
-          setSettings({
-            votePrice: settingsResponse.data.vote_price,
-            enableVoting: settingsResponse.data.enable_voting,
-            showResults: settingsResponse.data.show_results
-          });
-        }
-      } catch (error) {
-        console.error('Error loading admin data:', error);
-      } finally {
+    }
+    
+    try {
+      console.log('Loading admin dashboard data...');
+      // Import API functions
+      const { 
+        fetchPositions, 
+        fetchCandidatesWithPositions, 
+        fetchVotesWithDetails,
+        getAdminStats,
+        getSettings
+      } = await import('../lib/api');
+      
+      // Execute all API calls in parallel for better performance
+      const [
+        positionsResponse, 
+        candidatesResponse, 
+        votesResponse, 
+        statsResponse, 
+        settingsResponse
+      ] = await Promise.all([
+        fetchPositions(),
+        fetchCandidatesWithPositions(),
+        fetchVotesWithDetails(),
+        getAdminStats(),
+        getSettings()
+      ]);
+      
+      // Handle positions data
+      if (positionsResponse.data) {
+        console.log(`Loaded ${positionsResponse.data.length} positions`);
+        setPositions(positionsResponse.data);
+      } else {
+        console.warn('Failed to load positions data');
+        setPositions([]);
+      }
+      
+      // Handle candidates data
+      if (candidatesResponse.data) {
+        console.log(`Loaded ${candidatesResponse.data.length} candidates`);
+        // Enrich candidates with position title for UI consistency even if join isn't returned
+        const positionsMap = new Map(
+          (positionsResponse.data || []).map((p: any) => [p.id, p])
+        );
+        const enriched = candidatesResponse.data.map((c: any) => ({
+          ...c,
+          positions: c.positions ?? (positionsMap.get(c.position_id)
+            ? { title: positionsMap.get(c.position_id).title }
+            : { title: 'Unknown Position' }) // Provide fallback
+        }));
+        setCandidates(enriched);
+      } else {
+        console.warn('Failed to load candidates data');
+        setCandidates([]);
+      }
+      
+      // Handle votes/transactions data
+      if (votesResponse.data) {
+        console.log(`Loaded ${votesResponse.data.length} transactions`);
+        setTransactions(votesResponse.data);
+      } else {
+        console.warn('Failed to load votes data');
+        setTransactions([]);
+      }
+      
+      // Handle stats data
+      if (statsResponse.data) {
+        setStats(statsResponse.data);
+      } else {
+        console.warn('Failed to load stats data');
+        setStats({
+          totalVotes: 0,
+          totalRevenue: 0,
+          positionCount: 0,
+          candidateCount: 0
+        });
+      }
+      
+      // Handle settings data
+      if (settingsResponse.data) {
+        setSettings({
+          votePrice: settingsResponse.data.vote_price,
+          enableVoting: settingsResponse.data.enable_voting,
+          showResults: settingsResponse.data.show_results
+        });
+      }
+      
+      console.log('Admin dashboard data loaded successfully');
+    } catch (error) {
+      console.error('Error loading admin data:', error);
+    } finally {
+      if (showLoadingIndicator) {
         setIsLoading(false);
+      }
+    }
+  };
+  
+  // Load data when component mounts
+  useEffect(() => {
+    loadAdminData();
+    
+    // Set up visibility change listener to refresh data when user returns to the tab
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        console.log('Admin page became visible, refreshing data...');
+        loadAdminData(false); // Don't show loading indicator for visibility-triggered refresh
       }
     };
     
-    loadAdminData();
+    // Set up focus listener for when user returns to the window
+    const handleFocus = () => {
+      console.log('Window regained focus, checking if admin data refresh needed');
+      loadAdminData(false); // Don't show loading indicator for focus-triggered refresh
+    };
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+    
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+    };
   }, []);
   
   if (!user || !user.role || user.role !== 'admin') {

@@ -27,49 +27,105 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     // Check for existing session
     const checkUser = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      if (session) {
-        const { data: userData, error } = await supabase
-          .from('users')
-          .select('id, email, role')
-          .eq('id', session.user.id)
-          .single();
+      try {
+        console.log('Checking for existing session...');
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
         
-        if (error || !userData) {
+        if (sessionError) {
+          console.error('Error getting session:', sessionError);
           setUser(null);
-        } else {
-          setUser(userData as User);
+          setLoading(false);
+          return;
         }
-      }
-      
-      setLoading(false);
-    };
-    
-    checkUser();
-    
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        if (event === 'SIGNED_IN' && session) {
-          const { data: userData, error } = await supabase
+        
+        if (session) {
+          console.log('Found existing session, fetching user data...');
+          const { data: userData, error: userError } = await supabase
             .from('users')
             .select('id, email, role')
             .eq('id', session.user.id)
             .single();
           
-          if (error || !userData) {
+          if (userError) {
+            console.error('Error fetching user data:', userError);
+            setUser(null);
+          } else if (!userData) {
+            console.warn('No user data found for session user');
             setUser(null);
           } else {
+            console.log('User authenticated:', userData.role);
             setUser(userData as User);
           }
+        } else {
+          console.log('No active session found');
+          setUser(null);
+        }
+      } catch (err) {
+        console.error('Unexpected error in session check:', err);
+        setUser(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    checkUser();
+    
+    // Listen for auth state changes
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        console.log('Auth state changed:', event);
+        
+        if (event === 'SIGNED_IN' && session) {
+          try {
+            console.log('User signed in, fetching user data...');
+            const { data: userData, error: userError } = await supabase
+              .from('users')
+              .select('id, email, role')
+              .eq('id', session.user.id)
+              .single();
+            
+            if (userError) {
+              console.error('Error fetching user data after sign-in:', userError);
+              setUser(null);
+            } else if (!userData) {
+              console.warn('No user data found after sign-in');
+              setUser(null);
+            } else {
+              console.log('User data loaded after sign-in:', userData.role);
+              setUser(userData as User);
+            }
+          } catch (err) {
+            console.error('Error processing sign-in:', err);
+            setUser(null);
+          }
         } else if (event === 'SIGNED_OUT') {
+          console.log('User signed out');
           setUser(null);
           navigate('/');
+        } else if (event === 'TOKEN_REFRESHED') {
+          console.log('Auth token refreshed');
+          // Re-fetch user data to ensure it's current
+          try {
+            if (session) {
+              const { data: userData, error: userError } = await supabase
+                .from('users')
+                .select('id, email, role')
+                .eq('id', session.user.id)
+                .single();
+                
+              if (!userError && userData) {
+                setUser(userData as User);
+              }
+            }
+          } catch (err) {
+            console.error('Error refreshing user data after token refresh:', err);
+          }
         }
       }
     );
     
     return () => {
+      console.log('Cleaning up auth listener');
       authListener?.subscription.unsubscribe();
     };
   }, [navigate]);

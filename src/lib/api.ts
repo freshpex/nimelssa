@@ -313,6 +313,9 @@ export async function createCandidate(candidate: Omit<Candidate, 'id' | 'created
  */
 export async function updateCandidate(id: string, updates: Partial<Candidate>) {
   try {
+    console.log('Updating candidate:', id, updates);
+    
+    // Perform the update
     const { data, error } = await supabase
       .from('candidates')
       .update(updates)
@@ -321,11 +324,33 @@ export async function updateCandidate(id: string, updates: Partial<Candidate>) {
       .single();
       
     if (error) {
+      console.error('Supabase error updating candidate:', error);
       throw error;
     }
     
-    // Invalidate cache to force refresh
-    cache.delete('candidates_with_positions');
+    // Invalidate ALL caches to ensure fresh data
+    cache.clear();
+    
+    // If position_id was updated, we need to fetch the position title
+    if (updates.position_id && data) {
+      // Get the position title for the updated candidate
+      const { data: positionData } = await supabase
+        .from('positions')
+        .select('title')
+        .eq('id', updates.position_id)
+        .single();
+        
+      if (positionData) {
+        // Return enhanced data with position title
+        return { 
+          data: {
+            ...data,
+            positions: { title: positionData.title }
+          }, 
+          error: null 
+        };
+      }
+    }
     
     return { data, error: null };
   } catch (error) {

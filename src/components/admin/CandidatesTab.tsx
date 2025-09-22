@@ -93,8 +93,17 @@ const CandidatesTab = ({
     e.preventDefault();
     if (!onAddCandidate && !onUpdateCandidate) return;
 
+    // First check if image is still uploading
+    if (document.querySelector('.animate-spin')) {
+      console.warn('Image still uploading, delaying form submission');
+      alert('Please wait for image upload to complete');
+      return;
+    }
+
     setFormLoading(true);
     try {
+      console.log('Submitting form with data:', formData);
+      
       if (editingCandidate && onUpdateCandidate) {
         await onUpdateCandidate(editingCandidate.id, {
           name: formData.name,
@@ -113,6 +122,7 @@ const CandidatesTab = ({
       setShowForm(false);
     } catch (error) {
       console.error('Error saving candidate:', error);
+      alert(`Error saving candidate: ${error instanceof Error ? error.message : 'Unknown error'}`);
     } finally {
       setFormLoading(false);
     }

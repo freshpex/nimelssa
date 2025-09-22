@@ -49,12 +49,18 @@ const ImageUpload = ({
     try {
       setIsUploading(true);
 
-      // If there was a previous image, delete it
+      // If there was a previous image, try to delete it but don't block on failure
       if (value) {
-        await deleteImage(value);
+        try {
+          await deleteImage(value);
+        } catch (deleteError) {
+          // Don't block the new upload if delete fails
+          console.warn('Failed to delete previous image, continuing with upload:', deleteError);
+        }
       }
 
-      // Upload new image
+      // Upload new image with extra error handling
+      console.log('Starting image upload to folder:', folder);
       const result = await uploadImage(file, folder);
       
       if (result.error) {
@@ -67,7 +73,19 @@ const ImageUpload = ({
       }
     } catch (error) {
       console.error('Upload error:', error);
-      setUploadError('Failed to upload image');
+      let errorMessage = 'Failed to upload image';
+      
+      // Try to extract more specific error information
+      if (typeof error === 'object' && error !== null) {
+        if ('message' in error) {
+          errorMessage += ': ' + (error as any).message;
+        }
+        
+        // Log detailed error for debugging
+        console.error('Detailed error:', JSON.stringify(error));
+      }
+      
+      setUploadError(errorMessage);
       setPreviewUrl(value || null); // Revert preview
     } finally {
       setIsUploading(false);

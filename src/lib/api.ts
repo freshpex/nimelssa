@@ -1,12 +1,37 @@
 import { supabase } from './supabase';
 import type { Position, Candidate } from './supabase';
 
+// Cache for frequently accessed data to reduce database load
+const cache = new Map<string, { data: any, timestamp: number }>();
+const CACHE_DURATION = 30000; // 30 seconds
+
 /**
- * Fetch positions from the database
+ * Simple cache helper
+ */
+function getCachedData<T>(key: string): T | null {
+  const cached = cache.get(key);
+  if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
+    return cached.data as T;
+  }
+  return null;
+}
+
+function setCachedData(key: string, data: any): void {
+  cache.set(key, { data, timestamp: Date.now() });
+}
+
+/**
+ * Fetch positions from the database with caching
  * @returns {Promise<{data: Position[] | null, error: Error | null}>}
  */
 export async function fetchPositions() {
   try {
+    // Check cache first
+    const cachedPositions = getCachedData<Position[]>('positions');
+    if (cachedPositions) {
+      return { data: cachedPositions, error: null };
+    }
+
     const { data, error } = await supabase
       .from('positions')
       .select('*')
@@ -14,6 +39,11 @@ export async function fetchPositions() {
       
     if (error) {
       throw error;
+    }
+    
+    // Cache the result
+    if (data) {
+      setCachedData('positions', data);
     }
     
     return { data, error: null };
@@ -24,11 +54,17 @@ export async function fetchPositions() {
 }
 
 /**
- * Fetch candidates with their position data
+ * Fetch candidates with their position data with caching
  * @returns {Promise<{data: any[] | null, error: Error | null}>}
  */
 export async function fetchCandidatesWithPositions() {
   try {
+    // Check cache first
+    const cachedCandidates = getCachedData<any[]>('candidates_with_positions');
+    if (cachedCandidates) {
+      return { data: cachedCandidates, error: null };
+    }
+
     const { data, error } = await supabase
       .from('candidates')
       .select(`
@@ -43,6 +79,11 @@ export async function fetchCandidatesWithPositions() {
       
     if (error) {
       throw error;
+    }
+    
+    // Cache the result
+    if (data) {
+      setCachedData('candidates_with_positions', data);
     }
     
     return { data, error: null };
@@ -238,7 +279,7 @@ export async function deletePosition(id: string) {
 }
 
 /**
- * Create a new candidate
+ * Create a new candidate with optimistic cache invalidation
  * @param {Omit<Candidate, 'id' | 'created_at' | 'votes'>} candidate
  * @returns {Promise<{data: Candidate | null, error: Error | null}>}
  */
@@ -254,6 +295,9 @@ export async function createCandidate(candidate: Omit<Candidate, 'id' | 'created
       throw error;
     }
     
+    // Invalidate cache to force refresh
+    cache.delete('candidates_with_positions');
+    
     return { data, error: null };
   } catch (error) {
     console.error('Error creating candidate:', error);
@@ -262,7 +306,7 @@ export async function createCandidate(candidate: Omit<Candidate, 'id' | 'created
 }
 
 /**
- * Update an existing candidate
+ * Update an existing candidate with cache invalidation
  * @param {string} id Candidate ID
  * @param {Partial<Candidate>} updates Candidate updates
  * @returns {Promise<{data: Candidate | null, error: Error | null}>}
@@ -279,6 +323,9 @@ export async function updateCandidate(id: string, updates: Partial<Candidate>) {
     if (error) {
       throw error;
     }
+    
+    // Invalidate cache to force refresh
+    cache.delete('candidates_with_positions');
     
     return { data, error: null };
   } catch (error) {

@@ -13,18 +13,13 @@
     <link rel="apple-touch-icon" sizes="167x167" href="/icons/apple-touch-icon-167x167.png" />
     <link rel="apple-touch-icon" sizes="152x152" href="/icons/apple-touch-icon-152x152.png" />
     <link rel="apple-touch-icon" sizes="120x120" href="/icons/apple-touch-icon-120x120.png" />
-    
-    <!-- PWA Manifest -->
+      <!-- Keeping manifest for metadata -->
     <link rel="manifest" href="/manifest.json" />
     <link rel="stylesheet" href="/splash/splash.css" />
       <!-- Viewport and Theme -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="#007749" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="application-name" content="NIMELSSA Vote" />
-    <meta name="apple-mobile-web-app-title" content="NIMELSSA Vote" />
     
     <!-- SEO Meta Tags -->
     <meta name="description" content="Official voting platform for the Nigerian Medical Laboratory Science Students' Association (NIMELSSA)" />
@@ -43,9 +38,9 @@
     <meta name="twitter:description" content="Cast your vote for NIMELSSA positions and awards" />
     <meta name="twitter:image" content="https://aaunimelssa.vercel.app/icons/icon-512x512.png" />
     <title>NIMELSSA Voting Platform</title>
-  </head>
-  <body>
+  </head>  <body>
     <div id="root"></div>
+    <script src="/unregister-sw.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

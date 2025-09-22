@@ -4,8 +4,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { FaHome, FaVoteYea, FaChartBar, FaUserShield, FaSignOutAlt, FaBars, FaTimes } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthContext';
 import NimelsaLogo from '../ui/NimelsaLogo';
-import InstallPwaButton from '../InstallPwaButton';
-import NetworkStatusBanner from '../NetworkStatusBanner';
 import type { ReactNode } from 'react';
 
 interface NavbarProps {
@@ -230,11 +228,10 @@ const Layout = ({ children }: LayoutProps) => {
   
   const openSidebar = () => setSidebarOpen(true);
   const closeSidebar = () => setSidebarOpen(false);
-    return (
+  return (
     <div className="min-h-screen bg-background flex flex-col">
       <Navbar onOpenSidebar={openSidebar} />
       <Sidebar isOpen={sidebarOpen} onClose={closeSidebar} />      
-      <NetworkStatusBanner />
       <motion.main 
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -244,16 +241,12 @@ const Layout = ({ children }: LayoutProps) => {
         {children}
       </motion.main><footer className="bg-gradient-to-r from-accent/5 to-primary/5 border-t py-6">
         <div className="container mx-auto px-4">
-          <div className="flex flex-col md:flex-row justify-between items-center gap-6">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-col md:flex-row justify-between items-center gap-6">            <div className="flex items-center gap-3">
               <NimelsaLogo className="h-10 w-auto" />
               <div>
                 <div className="font-semibold text-accent">NIMELSSA</div>
                 <div className="text-xs text-gray-500">Nigerian Medical Laboratory Science Students' Association</div>
               </div>
-            </div>
-            <div className="flex items-center">
-              <InstallPwaButton />
             </div>
           </div>
           

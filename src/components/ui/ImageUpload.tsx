@@ -98,7 +98,11 @@ const ImageUpload = ({
     }
   };
 
-  const triggerFileSelect = () => {
+  const triggerFileSelect = (e?: React.MouseEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     fileInputRef.current?.click();
   };
 
@@ -130,7 +134,8 @@ const ImageUpload = ({
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={triggerFileSelect}
+                type="button"
+                onClick={(e) => triggerFileSelect(e)}
                 disabled={disabled || isUploading}
                 className="text-white hover:bg-white hover:bg-opacity-20"
               >
@@ -139,6 +144,7 @@ const ImageUpload = ({
               <Button
                 variant="ghost"
                 size="sm"
+                type="button"
                 onClick={handleRemove}
                 disabled={disabled || isUploading}
                 className="text-white hover:bg-white hover:bg-opacity-20"
@@ -163,7 +169,8 @@ const ImageUpload = ({
           </div>
         ) : (
           <button
-            onClick={triggerFileSelect}
+            type="button"
+            onClick={(e) => triggerFileSelect(e)}
             disabled={disabled || isUploading}
             className="w-full h-full flex flex-col items-center justify-center text-gray-500 hover:text-primary transition-colors disabled:opacity-50"
           >

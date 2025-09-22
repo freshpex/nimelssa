@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import type { Position, Candidate, Vote } from '../lib/supabase';
 import type { ReactNode } from 'react';
@@ -56,6 +56,11 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
   const [connectionState, setConnectionState] = useState<'online' | 'offline' | 'reconnecting'>('online');
   const [retryAttempts, setRetryAttempts] = useState(0);
   const MAX_RETRY_ATTEMPTS = 3;
+
+  // Track in-flight candidate fetch to cancel stale requests and avoid races
+  const candidatesAbortRef = useRef<AbortController | null>(null);
+  const lastCandidatesFetchAtRef = useRef<number>(0);
+  const lastCandidatesForPositionRef = useRef<string | null>(null);
   
   const fetchPositions = async () => {
     // Prevent rapid re-fetches which cause blinking UI and high load
@@ -149,61 +154,81 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
   };
   
   const fetchCandidates = async (positionId?: string) => {
+    // Debounce rapid re-fetches for same position to reduce flicker
+    const now = Date.now();
+    const MIN_CANDIDATES_FETCH_INTERVAL = 1500;
+    if (
+      lastCandidatesForPositionRef.current === (positionId || null) &&
+      now - lastCandidatesFetchAtRef.current < MIN_CANDIDATES_FETCH_INTERVAL
+    ) {
+      return;
+    }
+
     setCandidatesLoading(true);
-    
+
     // Check network connectivity first
     if (!navigator.onLine) {
       setCandidatesLoading(false);
-      setCandidates([]);
       setConnectionState('offline');
+      // keep existing candidates to avoid UI blink
       return;
     }
 
     // Check for invalid Supabase configuration
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
     const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-    
-    if (!supabaseUrl || supabaseUrl.includes('your-project-url') ||
-        !supabaseAnonKey || supabaseAnonKey === 'your-anon-key') {
-      setCandidates([]);
+    if (
+      !supabaseUrl || supabaseUrl.includes('your-project-url') ||
+      !supabaseAnonKey || supabaseAnonKey === 'your-anon-key'
+    ) {
       setCandidatesLoading(false);
       setConnectionState('offline');
       console.error('Invalid Supabase configuration');
       return;
     }
 
+    // Cancel previous in-flight request for candidates
+    if (candidatesAbortRef.current) {
+      candidatesAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    candidatesAbortRef.current = controller;
+
     try {
       setConnectionState('online');
+
       let query = supabase.from('candidates').select('*');
-      
       if (positionId) {
         query = query.eq('position_id', positionId);
       }
-      
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000); // 8 second timeout
 
+      // Allow longer server time under load; rely on manual abort for new requests
       const { data, error } = await query
         .order('name', { ascending: true })
         .abortSignal(controller.signal);
-      
-      clearTimeout(timeoutId);
-      
+
       if (error) {
         console.error('Supabase error fetching candidates:', error);
         throw error;
       }
-      
+
       setCandidates(data || []);
-      setConnectionState('online');
-    } catch (error) {
-      console.error('Error fetching candidates:', error);
-      setConnectionState('offline');
-      // Don't clear existing data on error, just log it
-      if (candidates.length === 0) {
-        setCandidates([]);
+      lastCandidatesForPositionRef.current = positionId || null;
+      lastCandidatesFetchAtRef.current = Date.now();
+    } catch (error: any) {
+      // Ignore aborts triggered by us (navigating or selecting another position)
+      if (error?.name === 'AbortError') {
+        // Don't flip connection state on controlled aborts
+        return;
       }
+      console.error('Error fetching candidates:', error);
+      // keep existing candidates; only flag reconnecting if network online
+      setConnectionState(navigator.onLine ? 'reconnecting' : 'offline');
     } finally {
+      // Only clear controller if it's the same one (avoid race on quick re-entries)
+      if (candidatesAbortRef.current === controller) {
+        candidatesAbortRef.current = null;
+      }
       setCandidatesLoading(false);
     }
   };
@@ -318,6 +343,29 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
       setPositionsLoading(false);
     }
   }, []);
+
+  // Monitor online/offline to improve recovery
+  useEffect(() => {
+    const onOnline = () => {
+      setConnectionState('online');
+      // Opportunistically refresh lightweight data
+      fetchPositions();
+      if (selectedPosition) {
+        fetchCandidates(selectedPosition.id);
+      }
+    };
+    const onOffline = () => setConnectionState('offline');
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+      // Abort any in-flight candidate request on unmount
+      if (candidatesAbortRef.current) {
+        candidatesAbortRef.current.abort();
+      }
+    };
+  }, [selectedPosition]);
   
   return (
     <VotingContext.Provider value={{

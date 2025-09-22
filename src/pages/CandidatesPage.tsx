@@ -30,7 +30,9 @@ const CandidatesPage = () => {
   const MAX_FETCH_ATTEMPTS = 3;
 
   useEffect(() => {
+    let isMounted = true;
     const loadData = async () => {
+      if (!isMounted) return;
       if (fetchAttempts < MAX_FETCH_ATTEMPTS) {
         try {
           // Add exponential backoff for retries
@@ -46,19 +48,25 @@ const CandidatesPage = () => {
           if (positionId) {
             await fetchCandidates(positionId);
           }
+          if (!isMounted) return;
           // Reset on success
           setFetchError(false);
           setFetchAttempts(0);
         } catch (error) {
+          if (!isMounted) return;
           console.error("Failed to fetch candidates data:", error);
           setFetchError(true);
           setFetchAttempts(prev => prev + 1);
         }
       }
     };
-    
     loadData();
-  }, [positionId, selectedPosition, fetchCandidates, fetchPositions, fetchAttempts]);
+    return () => {
+      isMounted = false;
+    };
+    // Only re-run when the route positionId changes or we change attempts
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [positionId, fetchAttempts]);
 
   const handleSelectCandidate = (candidate: any) => {
     selectCandidate(candidate === selectedCandidate ? null : candidate);

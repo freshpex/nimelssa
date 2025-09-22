@@ -19,9 +19,11 @@ const ResultsPage = () => {
   const [selectedPositionId, setSelectedPositionId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   
+  // Fetch positions once on mount
   useEffect(() => {
     fetchPositions();
-  }, [fetchPositions]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   
   useEffect(() => {
     if (positions.length > 0 && !selectedPositionId) {
@@ -32,27 +34,29 @@ const ResultsPage = () => {
   useEffect(() => {
     const fetchCandidatesForPosition = async () => {
       if (!selectedPositionId) return;
-      
       setError(null);
-      
       try {
-        // Use VotingContext to fetch candidates - this handles Supabase integration properly
         await fetchCandidates(selectedPositionId);
-        
-        // Handle connection state messages
-        if (connectionState === 'offline') {
-          setError('You are currently offline. Showing cached data.');
-        } else if (connectionState === 'reconnecting') {
-          setError(`Reconnecting... (Attempt ${retryAttempts})`);
-        }
-      } catch (error) {
-        console.error('Error fetching candidates:', error);
+      } catch (err) {
+        console.error('Error fetching candidates:', err);
         setError('Failed to load candidates. Please try again.');
       }
     };
-    
     fetchCandidatesForPosition();
-  }, [selectedPositionId, fetchCandidates, connectionState, retryAttempts]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPositionId]);
+
+  // Reflect connection state in UI without retriggering fetch
+  useEffect(() => {
+    if (connectionState === 'offline') {
+      setError('You are currently offline. Showing cached data.');
+    } else if (connectionState === 'reconnecting') {
+      setError(`Reconnecting... (Attempt ${retryAttempts})`);
+    } else if (connectionState === 'online') {
+      // Clear transient connection messages when back online
+      setError(null);
+    }
+  }, [connectionState, retryAttempts]);
   
   const handlePositionChange = (positionId: string) => {
     setSelectedPositionId(positionId);

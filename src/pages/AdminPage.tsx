@@ -72,7 +72,17 @@ const AdminPage = () => {
         
         // Handle candidates data
         if (candidatesResponse.data) {
-          setCandidates(candidatesResponse.data);
+          // Enrich candidates with position title for UI consistency even if join isn't returned
+          const positionsMap = new Map(
+            (positionsResponse.data || []).map((p: any) => [p.id, p])
+          );
+          const enriched = candidatesResponse.data.map((c: any) => ({
+            ...c,
+            positions: c.positions ?? (positionsMap.get(c.position_id)
+              ? { title: positionsMap.get(c.position_id).title }
+              : undefined)
+          }));
+          setCandidates(enriched);
         } else {
           console.warn('Failed to load candidates data');
           setCandidates([]);
@@ -289,8 +299,12 @@ const AdminPage = () => {
                       const result = await createCandidate(candidateData);
                       
                       if (result.data) {
-                        // Add new candidate to state
-                        setCandidates(prev => [result.data, ...prev]);
+                        // Add new candidate to state, enriched with position title
+                        setCandidates(prev => {
+                          const pos = positions.find(p => p.id === result.data!.position_id);
+                          const enriched = { ...result.data!, positions: pos ? { title: pos.title } : undefined };
+                          return [enriched, ...prev];
+                        });
                         return Promise.resolve();
                       } else {
                         return Promise.reject(result.error);
@@ -309,10 +323,12 @@ const AdminPage = () => {
                       const result = await updateCandidate(id, candidateData);
                       
                       if (result.data) {
-                        // Update candidate in state
-                        setCandidates(prev => 
-                          prev.map(candidate => candidate.id === id ? result.data : candidate)
-                        );
+                        // Update candidate in state and enrich with position title
+                        setCandidates(prev => {
+                          const pos = positions.find(p => p.id === result.data!.position_id);
+                          const enriched = { ...result.data!, positions: pos ? { title: pos.title } : undefined };
+                          return prev.map(candidate => candidate.id === id ? enriched : candidate);
+                        });
                         return Promise.resolve();
                       } else {
                         return Promise.reject(result.error);

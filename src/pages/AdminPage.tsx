@@ -66,28 +66,37 @@ const AdminPage = () => {
         if (positionsResponse.data) {
           setPositions(positionsResponse.data);
         } else {
-          console.warn('Failed to load positions data, using mock data');
+          console.warn('Failed to load positions data');
+          setPositions([]);
         }
         
         // Handle candidates data
         if (candidatesResponse.data) {
           setCandidates(candidatesResponse.data);
         } else {
-          console.warn('Failed to load candidates data, using mock data');
+          console.warn('Failed to load candidates data');
+          setCandidates([]);
         }
         
         // Handle votes/transactions data
         if (votesResponse.data) {
           setTransactions(votesResponse.data);
         } else {
-          console.warn('Failed to load votes data, using mock data');
+          console.warn('Failed to load votes data');
+          setTransactions([]);
         }
         
         // Handle stats data
         if (statsResponse.data) {
           setStats(statsResponse.data);
         } else {
-          console.warn('Failed to load stats data, using mock data');
+          console.warn('Failed to load stats data');
+          setStats({
+            totalVotes: 0,
+            totalRevenue: 0,
+            positionCount: 0,
+            candidateCount: 0
+          });
         }
         
         // Handle settings data
@@ -98,10 +107,8 @@ const AdminPage = () => {
             showResults: settingsResponse.data.show_results
           });
         }
-            } catch (error) {
+      } catch (error) {
         console.error('Error loading admin data:', error);
-        // Fall back to mock data if API calls fail
-        console.log('Using mock data as fallback');
       } finally {
         setIsLoading(false);
       }

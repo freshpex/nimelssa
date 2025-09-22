@@ -5,6 +5,7 @@ import { FaArrowLeft, FaExclamationTriangle } from 'react-icons/fa';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
+import EmptyState from '../components/ui/EmptyState';
 import { useVoting } from '../context/VotingContext';
 
 const PositionsPage = () => {
@@ -118,21 +119,22 @@ const PositionsPage = () => {
     show: { opacity: 1, y: 0 }
   };
   
-  // Only show loading spinner on initial load or during intentional retries
-  // This prevents the blinking effect when API calls fail repeatedly
-  if ((positionsLoading && isInitialLoad) || (positionsLoading && fetchAttempts > 0 && fetchAttempts < MAX_FETCH_ATTEMPTS)) {
+  // Simplified loading state - only show on initial load
+  if (positionsLoading && isInitialLoad) {
     return (
       <div className="flex justify-center items-center min-h-[60vh]">
         <LoadingSpinner 
           size="lg" 
           variant="dots" 
-          text={`Loading positions${fetchAttempts > 0 ? ` (Attempt ${fetchAttempts}/${MAX_FETCH_ATTEMPTS})` : ''}...`} 
+          text="Loading positions..." 
           className="text-center" 
         />
       </div>
     );
   }
-    if (fetchError || fetchAttempts >= MAX_FETCH_ATTEMPTS) {
+  
+  // Show error state only if there's an actual error and no positions
+  if (fetchError && positions.length === 0) {
     return (
       <div className="flex flex-col justify-center items-center min-h-[60vh] max-w-md mx-auto text-center p-4">
         <motion.div 
@@ -230,13 +232,13 @@ const PositionsPage = () => {
       </div>
 
       {positions.length === 0 ? (
-        <Card variant="bordered" className="p-8 text-center">
-          <h3 className="text-xl font-semibold mb-2">No Positions Available</h3>
-          <p className="text-gray-600 mb-4">There are currently no positions or awards available for voting.</p>
-          <Link to="/">
-            <Button variant="primary">Return to Home</Button>
-          </Link>
-        </Card>
+        <EmptyState
+          type="positions"
+          action={{
+            label: "Return to Home",
+            onClick: () => navigate('/')
+          }}
+        />
       ) : (
         <motion.div 
           variants={container}

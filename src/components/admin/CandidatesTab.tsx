@@ -245,8 +245,9 @@ const CandidatesTab = ({
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.9 }}
               className="fixed inset-0 flex items-center justify-center z-50 p-4"
+              onClick={(e) => e.stopPropagation()}
             >
-              <Card variant="elevated" className="w-full max-w-md">
+              <Card variant="elevated" className="w-full max-w-md" onClick={(e) => e.stopPropagation()}>
                 <h3 className="text-lg font-semibold mb-4">
                   {editingCandidate ? 'Edit Candidate' : 'Add New Candidate'}
                 </h3>

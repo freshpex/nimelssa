@@ -131,22 +131,23 @@ const PositionsTab = ({
               transition={{ duration: 0.2 }}
             >
               <Card variant="bordered" className="p-4">
-                <div className="flex flex-wrap justify-between">
-                  <div className="flex-grow">
+                <div className="flex flex-col md:flex-row md:items-center justify-between">
+                  <div className="flex-grow mb-3 md:mb-0">
                     <h3 className="font-semibold text-lg text-primary">{position.title}</h3>
                     <p className="text-gray-600 mt-1">{position.description}</p>
                     <p className="text-sm text-gray-500 mt-2">
                       Created: {new Date(position.created_at).toLocaleDateString()}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 self-end md:self-center">
                     <Button 
                       variant="ghost"
                       size="sm"
                       onClick={() => handleOpenForm(position)}
                       className="text-blue-600"
                     >
-                      <FaEdit />
+                      <FaEdit className="md:mr-1" />
+                      <span className="hidden md:inline">Edit</span>
                     </Button>
                     <Button 
                       variant="ghost"
@@ -154,7 +155,8 @@ const PositionsTab = ({
                       onClick={() => handleDelete(position.id)}
                       className="text-red-600"
                     >
-                      <FaTrash />
+                      <FaTrash className="md:mr-1" />
+                      <span className="hidden md:inline">Delete</span>
                     </Button>
                   </div>
                 </div>

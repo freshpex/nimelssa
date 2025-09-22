@@ -123,7 +123,8 @@ const DashboardTab = ({ stats, transactions, candidates }: DashboardTabProps) =>
             <Button variant="ghost" size="sm">View All</Button>
           </div>
           
-          <div className="overflow-x-auto">
+          {/* Desktop Table View */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead>
                 <tr>
@@ -144,6 +145,22 @@ const DashboardTab = ({ stats, transactions, candidates }: DashboardTabProps) =>
                 ))}
               </tbody>
             </table>
+          </div>
+          
+          {/* Mobile Card View */}
+          <div className="md:hidden space-y-3">
+            {displayTransactions.slice(0, 3).map((tx) => (
+              <div key={tx.id} className="border rounded-lg p-3">
+                <div className="flex justify-between items-center mb-2">
+                  <h4 className="font-medium">{tx.candidate}</h4>
+                  <span className="bg-primary/10 text-primary px-2 py-1 rounded text-sm">₦{tx.amount}</span>
+                </div>
+                <div className="flex justify-between items-center text-sm">
+                  <span className="text-gray-600">{tx.votes} votes</span>
+                  <span className="text-gray-500">{tx.date}</span>
+                </div>
+              </div>
+            ))}
           </div>
         </Card>
         

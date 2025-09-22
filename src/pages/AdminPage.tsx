@@ -172,15 +172,55 @@ const AdminPage = () => {
       </div>
     );
   }
+  // Add state to track loading time
+  const [loadingDuration, setLoadingDuration] = useState(0);
+
+  // Update loading duration every second
+  useEffect(() => {
+    let interval: number | null = null;
+    if (isLoading) {
+      const startTime = Date.now();
+      interval = window.setInterval(() => {
+        setLoadingDuration(Math.floor((Date.now() - startTime) / 1000));
+      }, 1000);
+    }
+    return () => {
+      if (interval) window.clearInterval(interval);
+    };
+  }, [isLoading]);
+
   if (isLoading) {
     return (
-      <div className="min-h-[80vh] flex flex-col items-center justify-center">
+      <div className="min-h-[80vh] flex flex-col items-center justify-center p-4">
         <LoadingSpinner 
           size="lg" 
           variant="pulse" 
           text="Loading admin dashboard..." 
           className="text-center" 
         />
+        
+        {loadingDuration > 5 && (
+          <div className="text-center mt-6">
+            <p className="text-gray-600 mb-2">
+              This is taking longer than expected.
+            </p>
+            <p className="text-gray-500 text-sm">
+              {loadingDuration > 15 ? (
+                <>
+                  There might be an issue with the connection. 
+                  <button 
+                    onClick={() => window.location.reload()}
+                    className="text-primary underline ml-1"
+                  >
+                    Try refreshing the page
+                  </button>
+                </>
+              ) : (
+                "Please wait while we load your data..."
+              )}
+            </p>
+          </div>
+        )}
       </div>
     );
   }

@@ -202,7 +202,73 @@ const CandidatesTab = ({
           </Button>
         </div>
         
-        <div className="overflow-x-auto">
+        {/* Mobile Card View (shown on small screens) */}
+        <div className="md:hidden">
+          {candidates.length === 0 ? (
+            <div className="text-center p-4 text-gray-500">
+              No candidates found. Add your first candidate to get started.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {candidates.map((candidate) => (
+                <Card key={candidate.id} variant="bordered" className="p-4">
+                  <div className="flex items-start">
+                    <div className="w-12 h-12 rounded-full bg-gray-200 flex items-center justify-center mr-3 flex-shrink-0">
+                      {candidate.image_url ? (
+                        <img 
+                          src={candidate.image_url} 
+                          alt={candidate.name}
+                          className="w-full h-full object-cover rounded-full" 
+                        />
+                      ) : (
+                        <span className="font-bold text-lg text-gray-400">
+                          {candidate.name.charAt(0)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex-1">
+                      <h4 className="font-semibold text-gray-900">{candidate.name}</h4>
+                      <div className="mt-1 space-y-1">
+                        <div className="text-sm">
+                          <span className="text-gray-500">Position:</span>{" "}
+                          <span className="font-medium text-gray-900">
+                            {candidate.positions ? candidate.positions.title : "Unknown"}
+                          </span>
+                        </div>
+                        <div className="text-sm">
+                          <span className="text-gray-500">Votes:</span>{" "}
+                          <span className="font-medium text-gray-900">{candidate.votes}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex justify-end space-x-2">
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="flex-1"
+                      onClick={() => handleOpenForm(candidate)}
+                    >
+                      Edit
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="flex-1 text-red-500"
+                      onClick={() => handleDelete(candidate)}
+                      disabled={loadingAction !== null}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+        
+        {/* Desktop Table View (hidden on small screens) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead>
               <tr>

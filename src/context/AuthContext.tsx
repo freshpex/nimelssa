@@ -29,6 +29,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const checkUser = async () => {
       try {
         console.log('Checking for existing session...');
+        
+        // Check if Supabase is properly configured before attempting to get the session
+        if (!supabase || !supabase.auth) {
+          console.error('Supabase client not properly initialized');
+          setUser(null);
+          setLoading(false);
+          return;
+        }
+        
         const { data: { session }, error: sessionError } = await supabase.auth.getSession();
         
         if (sessionError) {
@@ -38,26 +47,59 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           return;
         }
         
-        if (session) {
-          console.log('Found existing session, fetching user data...');
-          const { data: userData, error: userError } = await supabase
-            .from('users')
-            .select('id, email, role')
-            .eq('id', session.user.id)
-            .single();
-          
-          if (userError) {
-            console.error('Error fetching user data:', userError);
+        if (session && session.user) {
+          console.log('Found existing session, fetching user data...', session.user.id);
+          try {
+            // First verify the session is valid
+            const { data: authUser, error: authError } = await supabase.auth.getUser();
+            
+            if (authError || !authUser) {
+              console.error('Error verifying auth user:', authError);
+              setUser(null);
+              setLoading(false);
+              return;
+            }
+            
+            // Now fetch the user data with role information
+            const { data: userData, error: userError } = await supabase
+              .from('users')
+              .select('id, email, role')
+              .eq('id', session.user.id)
+              .single();
+            
+            if (userError) {
+              console.error('Error fetching user data:', userError);
+              // Try again with a direct storage access
+              const storedUser = localStorage.getItem('nimelssa_user');
+              if (storedUser) {
+                try {
+                  const parsedUser = JSON.parse(storedUser);
+                  console.log('Using cached user data:', parsedUser);
+                  setUser(parsedUser);
+                } catch (e) {
+                  console.error('Error parsing stored user:', e);
+                  setUser(null);
+                }
+              } else {
+                setUser(null);
+              }
+            } else if (!userData) {
+              console.warn('No user data found for session user');
+              setUser(null);
+            } else {
+              console.log('User authenticated:', userData.role);
+              // Save the user data to localStorage for persistence
+              localStorage.setItem('nimelssa_user', JSON.stringify(userData));
+              setUser(userData as User);
+            }
+          } catch (fetchError) {
+            console.error('Error in user data fetch:', fetchError);
             setUser(null);
-          } else if (!userData) {
-            console.warn('No user data found for session user');
-            setUser(null);
-          } else {
-            console.log('User authenticated:', userData.role);
-            setUser(userData as User);
           }
         } else {
           console.log('No active session found');
+          // Clear any stored user data
+          localStorage.removeItem('nimelssa_user');
           setUser(null);
         }
       } catch (err) {
@@ -131,14 +173,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [navigate]);
     const signIn = async (email: string, password: string) => {
     try {
+      console.log('Signing in user:', email);
+      
       const { data: authData, error: authError } = await supabase.auth.signInWithPassword({ 
         email, 
         password 
       });
       
-      if (authError) return { error: authError };
+      if (authError) {
+        console.error('Auth error during sign-in:', authError);
+        return { error: authError };
+      }
       
       if (authData.user) {
+        console.log('Auth successful, fetching user profile data...');
+        
         // Fetch the user data including role
         const { data: userData, error: userError } = await supabase
           .from('users')
@@ -151,11 +200,22 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           return { error: userError };
         }
         
+        if (!userData) {
+          console.error('No user data found after login');
+          return { error: new Error('User data not found') };
+        }
+        
+        console.log('Login successful, user role:', userData.role);
+        
+        // Cache the user data to localStorage for persistence
+        localStorage.setItem('nimelssa_user', JSON.stringify(userData));
+        
         // Update the user state
         setUser(userData as User);
         return { error: null };
       }
       
+      console.error('No user returned from sign-in');
       return { error: new Error('No user returned from sign-in') };
     } catch (error) {
       console.error('Unexpected error during sign-in:', error);
@@ -164,6 +224,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
   
   const signOut = async () => {
+    console.log('Signing out user');
+    // Clear local storage cache
+    localStorage.removeItem('nimelssa_user');
+    // Sign out from Supabase
     await supabase.auth.signOut();
   };
   

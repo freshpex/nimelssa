@@ -26,6 +26,7 @@ function setCachedData(key: string, data: any): void {
  */
 export async function fetchPositions() {
   try {
+    if (!supabase) throw new Error('Supabase client is not initialized');
     // Check cache first
     const cachedPositions = getCachedData<Position[]>('positions');
     if (cachedPositions) {
@@ -49,7 +50,7 @@ export async function fetchPositions() {
     return { data, error: null };
   } catch (error) {
     console.error('Error fetching positions:', error);
-    return { data: null, error };
+    return { data: null, error: error as Error };
   }
 }
 
@@ -59,6 +60,7 @@ export async function fetchPositions() {
  */
 export async function fetchCandidatesWithPositions() {
   try {
+    if (!supabase) throw new Error('Supabase client is not initialized');
     // Check cache first
     const cachedCandidates = getCachedData<any[]>('candidates_with_positions');
     if (cachedCandidates) {
@@ -89,7 +91,7 @@ export async function fetchCandidatesWithPositions() {
     return { data, error: null };
   } catch (error) {
     console.error('Error fetching candidates with positions:', error);
-    return { data: null, error };
+    return { data: null, error: error as Error };
   }
 }
 
@@ -99,6 +101,7 @@ export async function fetchCandidatesWithPositions() {
  */
 export async function fetchVotesWithDetails() {
   try {
+    if (!supabase) throw new Error('Supabase client is not initialized');
     const { data, error } = await supabase
       .from('votes')
       .select(`
@@ -135,7 +138,7 @@ export async function fetchVotesWithDetails() {
     return { data: formattedData, error: null };
   } catch (error) {
     console.error('Error fetching votes with details:', error);
-    return { data: null, error };
+    return { data: null, error: error as Error };
   }
 }
 
@@ -145,6 +148,7 @@ export async function fetchVotesWithDetails() {
  */
 export async function getAdminStats() {
   try {
+    if (!supabase) throw new Error('Supabase client is not initialized');
     // Fetch counts from different tables
     const [positionsResponse, candidatesResponse, votesResponse] = await Promise.all([
       supabase.from('positions').select('id', { count: 'exact' }),
@@ -178,7 +182,7 @@ export async function getAdminStats() {
     return { data: stats, error: null };
   } catch (error) {
     console.error('Error getting admin stats:', error);
-    return { data: null, error };
+    return { data: null, error: error as Error };
   }
 }
 
@@ -188,6 +192,7 @@ export async function getAdminStats() {
  */
 export async function getSettings() {
   try {
+    if (!supabase) throw new Error('Supabase client is not initialized');
     const { data, error } = await supabase
       .from('settings')
       .select('*')
@@ -201,7 +206,7 @@ export async function getSettings() {
     return { data, error: null };
   } catch (error) {
     console.error('Error fetching settings:', error);
-    return { data: null, error };
+    return { data: null, error: error as Error };
   }
 }
 
@@ -212,6 +217,7 @@ export async function getSettings() {
  */
 export async function createPosition(position: Omit<Position, 'id' | 'created_at'>) {
   try {
+    if (!supabase) throw new Error('Supabase client is not initialized');
     const { data, error } = await supabase
       .from('positions')
       .insert(position)
@@ -225,7 +231,7 @@ export async function createPosition(position: Omit<Position, 'id' | 'created_at
     return { data, error: null };
   } catch (error) {
     console.error('Error creating position:', error);
-    return { data: null, error };
+    return { data: null, error: error as Error };
   }
 }
 
@@ -237,6 +243,7 @@ export async function createPosition(position: Omit<Position, 'id' | 'created_at
  */
 export async function updatePosition(id: string, updates: Partial<Position>) {
   try {
+    if (!supabase) throw new Error('Supabase client is not initialized');
     const { data, error } = await supabase
       .from('positions')
       .update(updates)
@@ -251,7 +258,7 @@ export async function updatePosition(id: string, updates: Partial<Position>) {
     return { data, error: null };
   } catch (error) {
     console.error('Error updating position:', error);
-    return { data: null, error };
+    return { data: null, error: error as Error };
   }
 }
 
@@ -262,6 +269,7 @@ export async function updatePosition(id: string, updates: Partial<Position>) {
  */
 export async function deletePosition(id: string) {
   try {
+    if (!supabase) throw new Error('Supabase client is not initialized');
     const { error } = await supabase
       .from('positions')
       .delete()
@@ -274,7 +282,7 @@ export async function deletePosition(id: string) {
     return { success: true, error: null };
   } catch (error) {
     console.error('Error deleting position:', error);
-    return { success: false, error };
+    return { success: false, error: error as Error };
   }
 }
 
@@ -285,6 +293,7 @@ export async function deletePosition(id: string) {
  */
 export async function createCandidate(candidate: Omit<Candidate, 'id' | 'created_at' | 'votes'>) {
   try {
+    if (!supabase) throw new Error('Supabase client is not initialized');
     const { data, error } = await supabase
       .from('candidates')
       .insert({ ...candidate, votes: 0 })
@@ -301,7 +310,7 @@ export async function createCandidate(candidate: Omit<Candidate, 'id' | 'created
     return { data, error: null };
   } catch (error) {
     console.error('Error creating candidate:', error);
-    return { data: null, error };
+    return { data: null, error: error as Error };
   }
 }
 
@@ -313,6 +322,7 @@ export async function createCandidate(candidate: Omit<Candidate, 'id' | 'created
  */
 export async function updateCandidate(id: string, updates: Partial<Candidate>) {
   try {
+    if (!supabase) throw new Error('Supabase client is not initialized');
     console.log('Updating candidate:', id, updates);
     
     // Perform the update
@@ -355,7 +365,7 @@ export async function updateCandidate(id: string, updates: Partial<Candidate>) {
     return { data, error: null };
   } catch (error) {
     console.error('Error updating candidate:', error);
-    return { data: null, error };
+    return { data: null, error: error as Error };
   }
 }
 
@@ -366,6 +376,7 @@ export async function updateCandidate(id: string, updates: Partial<Candidate>) {
  */
 export async function deleteCandidate(id: string) {
   try {
+    if (!supabase) throw new Error('Supabase client is not initialized');
     const { error } = await supabase
       .from('candidates')
       .delete()
@@ -378,7 +389,7 @@ export async function deleteCandidate(id: string) {
     return { success: true, error: null };
   } catch (error) {
     console.error('Error deleting candidate:', error);
-    return { success: false, error };
+    return { success: false, error: error as Error };
   }
 }
 
@@ -393,6 +404,7 @@ export async function updateSettings(settings: {
   show_results?: boolean;
 }) {
   try {
+    if (!supabase) throw new Error('Supabase client is not initialized');
     // Get the current settings ID first
     const { data: currentSettings, error: fetchError } = await supabase
       .from('settings')
@@ -421,6 +433,6 @@ export async function updateSettings(settings: {
     return { data, error: null };
   } catch (error) {
     console.error('Error updating settings:', error);
-    return { data: null, error };
+    return { data: null, error: error as Error };
   }
 }

@@ -14,74 +14,53 @@ import NotFoundPage from './pages/NotFoundPage';
 import { useAuth } from './context/AuthContext';
 import SplashScreen from './components/SplashScreen';
 import LoadingSpinner from './components/ui/LoadingSpinner';
+import { recoverAuthState } from './lib/auth-recovery';
 
 // Protected route wrapper
 const ProtectedRoute = ({ children }: { children: ReactElement }) => {
   const { user, loading } = useAuth();
-  const [retryCount, setRetryCount] = useState(0);
-  
-  // Use effect to retry authentication if it's still loading after a delay
+  const [isTimingOut, setIsTimingOut] = useState(false);
+
+  // This effect checks if authentication is taking too long.
   useEffect(() => {
     let timer: number | null = null;
-    
-    if (loading && retryCount < 3) {
-      // Wait 1 second and increment retry count
+    if (loading) {
+      // If after 3 seconds we are still loading, assume the session is broken.
       timer = window.setTimeout(() => {
-        console.log(`Auth still loading, retry attempt ${retryCount + 1}/3`);
-        setRetryCount(prev => prev + 1);
-      }, 1000);
+        console.error('Authentication is taking too long. Forcing logout.');
+        setIsTimingOut(true);
+        // The recovery function will handle the full logout and redirection.
+        recoverAuthState();
+      }, 3000); // 3-second timeout
     }
-    
     return () => {
       if (timer) window.clearTimeout(timer);
     };
-  }, [loading, retryCount]);
-  
-  // Check if cached user data exists
-  useEffect(() => {
-    if (loading && retryCount >= 2) {
-      const storedUser = localStorage.getItem('nimelssa_user');
-      if (storedUser) {
-        try {
-          // Don't use the stored user directly here, this just triggers a refresh
-          console.log('Cache hit for user data, triggering refresh');
-          
-          // Force auth check by dispatching an event
-          if ('dispatchEvent' in window) {
-            window.dispatchEvent(new Event('storage'));
-          }
-        } catch (e) {
-          console.error('Error parsing stored user:', e);
-        }
-      }
-    }
-  }, [loading, retryCount]);
-  
+  }, [loading]);
+
+  // While loading, show a simple spinner. If it times out, show a message.
   if (loading) {
     return (
       <div className="min-h-[80vh] flex flex-col items-center justify-center p-4">
         <LoadingSpinner 
           size="lg" 
           variant="pulse" 
-          text={`Loading${'.'.repeat((retryCount % 3) + 1)}`}
+          text={isTimingOut ? "Session invalid. Logging out..." : "Verifying session..."}
           className="text-center" 
         />
-        {retryCount >= 2 && (
-          <p className="text-gray-500 mt-4 text-center">
-            Taking longer than expected. Please ensure you have a stable connection.
-          </p>
-        )}
       </div>
     );
   }
   
-  if (!user || !user.role || user.role !== 'admin') {
-    console.log('Access denied: User not authenticated or not admin');
-    // Use only the pathname string instead of the whole window.location object
+  // User is not admin or not authenticated
+  if (!user || user.role !== 'admin') {
+    console.log('Access denied: User not authenticated or not an admin.');
+    // Redirect to login, preserving the intended destination.
     return <Navigate to="/login" replace state={{ from: window.location.pathname }} />;
   }
   
-  console.log('Access granted: User is admin');
+  // Access granted
+  console.log('Access granted: User is an admin.');
   return children;
 };
 

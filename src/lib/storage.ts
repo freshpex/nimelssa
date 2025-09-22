@@ -116,6 +116,7 @@ export async function uploadImage(
 export async function deleteImage(imageUrl: string): Promise<{success: boolean, error: string | null}> {
   console.log(`Attempting to delete image: ${imageUrl}`);
   try {
+    if (!supabase) throw new Error('Supabase client is not initialized');
     // Check if URL actually exists
     if (!imageUrl) {
       console.warn('Empty URL passed to deleteImage');

@@ -102,6 +102,7 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
         const stopTiming = timeApiCall('fetch_positions');
 
         try {
+          if (!supabase) throw new Error('Supabase client is not initialized');
           const { data, error } = await supabase
             .from('positions')
             .select('*')
@@ -195,6 +196,7 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
     candidatesAbortRef.current = controller;
 
     try {
+      if (!supabase) throw new Error('Supabase client is not initialized');
       setConnectionState('online');
 
       let query = supabase.from('candidates').select('*');
@@ -235,6 +237,7 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
     const fetchVotes = async () => {
     setVotesLoading(true);
     try {
+      if (!supabase) throw new Error('Supabase client is not initialized');
       // Check environment variables
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
       if (!supabaseUrl || supabaseUrl.includes('your-project-url')) {
@@ -278,6 +281,7 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
     }
     
   try {
+      if (!supabase) throw new Error('Supabase client is not initialized');
       // Check environment variables
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
       if (!supabaseUrl || supabaseUrl.includes('your-project-url')) {

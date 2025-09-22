@@ -5,6 +5,7 @@ import { FaArrowLeft, FaPlus, FaMinus, FaVoteYea, FaExclamationTriangle } from '
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
+import EmptyState from '../components/ui/EmptyState';
 import { useVoting } from '../context/VotingContext';
 
 const CandidatesPage = () => {
@@ -106,7 +107,8 @@ const CandidatesPage = () => {
     show: { opacity: 1, y: 0 }
   };
 
-  if (candidatesLoading && fetchAttempts < MAX_FETCH_ATTEMPTS) {
+  // Simplified loading state
+  if (candidatesLoading) {
     return (
       <div className="flex justify-center items-center min-h-[60vh]">
         <LoadingSpinner 
@@ -119,7 +121,8 @@ const CandidatesPage = () => {
     );
   }
   
-  if (fetchError || fetchAttempts >= MAX_FETCH_ATTEMPTS) {
+  // Show error state only if there's an actual error and no candidates
+  if (fetchError && candidates.length === 0) {
     return (
       <div className="flex flex-col justify-center items-center min-h-[60vh] max-w-md mx-auto text-center p-4">
         <motion.div 
@@ -195,13 +198,13 @@ const CandidatesPage = () => {
       </div>
 
       {candidates.length === 0 ? (
-        <Card variant="bordered" className="p-8 text-center">
-          <h3 className="text-xl font-semibold mb-2">No Candidates Available</h3>
-          <p className="text-gray-600 mb-4">There are currently no candidates available for this position.</p>
-          <Link to="/vote">
-            <Button variant="primary">Return to Positions</Button>
-          </Link>
-        </Card>
+        <EmptyState
+          type="candidates"
+          action={{
+            label: "Return to Positions",
+            onClick: () => navigate('/vote')
+          }}
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           <motion.div 

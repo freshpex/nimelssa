@@ -1,5 +1,5 @@
 // Service Worker for NIMELSSA Voting Platform
-const CACHE_NAME = 'nimelssa-voting-v3';
+const CACHE_NAME = 'nimelssa-voting-v4';
 const urlsToCache = [
   '/',
   '/index.html',
@@ -41,13 +41,17 @@ self.addEventListener('install', event => {
 
 // Cache and return requests
 self.addEventListener('fetch', event => {
-  // Skip caching for API requests to Supabase
+  // Skip caching for API requests to Supabase and any dynamic content
   if (event.request.url.includes('supabase.co') || 
       event.request.url.includes('api') || 
       event.request.url.includes('rest/v1') ||
       event.request.url.includes('auth') ||
-      event.request.method !== 'GET') {
-    // For API requests, just use network and don't involve the cache at all
+      event.request.url.includes('/vote/') ||  // Skip caching vote pages
+      event.request.url.includes('/admin') ||  // Skip caching admin pages
+      event.request.method !== 'GET' ||
+      event.request.headers.get('cache-control') === 'no-cache') {
+    // For dynamic requests, always go to network
+    event.respondWith(fetch(event.request));
     return;
   }
   

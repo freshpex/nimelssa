@@ -7,7 +7,15 @@ import Card from '../components/ui/Card';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
 import { useVoting } from '../context/VotingContext';
 
-const PositionsPage = () => {  const { positions, positionsLoading: contextLoading, fetchPositions, selectPosition } = useVoting();
+const PositionsPage = () => {
+  const { 
+    positions, 
+    positionsLoading: contextLoading, 
+    fetchPositions, 
+    selectPosition, 
+    connectionState,
+    retryAttempts 
+  } = useVoting();
   const [positionsLoading, setPositionsLoading] = useState(contextLoading);
   const navigate = useNavigate();
   const [fetchAttempts, setFetchAttempts] = useState(0);
@@ -64,6 +72,31 @@ const PositionsPage = () => {  const { positions, positionsLoading: contextLoadi
       }
     }
   };
+
+  // Enhanced network status monitoring
+  useEffect(() => {
+    const handleOnline = () => {
+      console.log('Network: back online');
+      if (fetchError) {
+        // Auto-retry when coming back online
+        setFetchError(false);
+        setFetchAttempts(0);
+        fetchPositions();
+      }
+    };
+
+    const handleOffline = () => {
+      console.log('Network: gone offline');
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [fetchError, fetchPositions]);
 
   const handleSelectPosition = (position: any) => {
     selectPosition(position);
@@ -173,6 +206,27 @@ const PositionsPage = () => {  const { positions, positionsLoading: contextLoadi
         >
           Choose from the available positions or awards below to cast your vote.
         </motion.p>
+        
+        {/* Connection Status Banner */}
+        {(connectionState !== 'online' || fetchError) && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className={`mt-4 p-3 rounded-md text-sm ${
+              connectionState === 'offline' 
+                ? 'bg-yellow-100 text-yellow-800 border border-yellow-200'
+                : connectionState === 'reconnecting'
+                ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                : fetchError
+                ? 'bg-red-100 text-red-800 border border-red-200'
+                : ''
+            }`}
+          >
+            {connectionState === 'offline' && '🔌 You are offline. Showing available positions.'}
+            {connectionState === 'reconnecting' && `🔄 Reconnecting... (Attempt ${retryAttempts})`}
+            {fetchError && connectionState === 'online' && '⚠️ Having trouble loading positions. Showing cached data.'}
+          </motion.div>
+        )}
       </div>
 
       {positions.length === 0 ? (

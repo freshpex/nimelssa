@@ -5,6 +5,7 @@ import Card from '../ui/Card';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import LoadingSpinner from '../ui/LoadingSpinner';
+import ImageUpload from '../ui/ImageUpload';
 
 type Position = {
   id: string;
@@ -31,6 +32,7 @@ type CandidateForm = {
   name: string;
   position: string;
   bio: string;
+  image_url: string | null;
 };
 
 type CandidatesTabProps = {
@@ -56,6 +58,7 @@ const CandidatesTab = ({
     name: '',
     position: '',
     bio: '',
+    image_url: null,
   });
   const [formLoading, setFormLoading] = useState(false);
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
@@ -67,6 +70,7 @@ const CandidatesTab = ({
         name: candidate.name,
         position: candidate.position_id,
         bio: candidate.bio || '',
+        image_url: candidate.image_url || null,
       });
     } else {
       setEditingCandidate(null);
@@ -74,6 +78,7 @@ const CandidatesTab = ({
         name: '',
         position: '',
         bio: '',
+        image_url: null,
       });
     }
     setShowForm(true);
@@ -95,12 +100,14 @@ const CandidatesTab = ({
           name: formData.name,
           position_id: formData.position,
           bio: formData.bio,
+          image_url: formData.image_url || undefined,
         });
       } else if (onAddCandidate) {
         await onAddCandidate({
           name: formData.name,
           position_id: formData.position,
           bio: formData.bio,
+          image_url: formData.image_url || undefined,
         });
       }
       setShowForm(false);
@@ -290,13 +297,16 @@ const CandidatesTab = ({
                   </div>
                   
                   <div className="pt-4">
-                    <label htmlFor="image" className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-gray-700 mb-3">
                       Candidate Image (optional)
                     </label>
-                    <input
-                      type="file"
-                      id="image"
-                      className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
+                    <ImageUpload
+                      value={formData.image_url}
+                      onChange={(url) => setFormData(prev => ({ ...prev, image_url: url }))}
+                      folder="candidates"
+                      maxWidth={150}
+                      maxHeight={150}
+                      disabled={formLoading}
                     />
                   </div>
                   

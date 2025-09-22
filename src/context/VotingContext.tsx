@@ -15,6 +15,8 @@ type VotingContextType = {
   totalAmount: number;
   votes: Vote[];
   votesLoading: boolean;
+  connectionState: 'online' | 'offline' | 'reconnecting';
+  retryAttempts: number;
   
   // Actions
   fetchPositions: () => Promise<void>;
@@ -45,12 +47,17 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
   const [votes, setVotes] = useState<Vote[]>([]);
   const [votesLoading, setVotesLoading] = useState(true);
     const totalAmount = voteCount * amountPerVote;
-    // Add state to track last fetch time to prevent blinking
+    // Add state to track last fetch time to prevent blinking and improve performance
   const [lastFetchAttempt, setLastFetchAttempt] = useState<number>(0);
   const MIN_FETCH_INTERVAL = 3000; // Minimum 3 seconds between fetch attempts
   
+  // Add connection state tracking for better error handling
+  const [connectionState, setConnectionState] = useState<'online' | 'offline' | 'reconnecting'>('online');
+  const [retryAttempts, setRetryAttempts] = useState(0);
+  const MAX_RETRY_ATTEMPTS = 3;
+  
   const fetchPositions = async () => {
-    // Prevent rapid re-fetches which cause blinking UI
+    // Prevent rapid re-fetches which cause blinking UI and high load
     const now = Date.now();
     if (now - lastFetchAttempt < MIN_FETCH_INTERVAL) {
       console.log('Skipping fetch, too soon since last attempt');
@@ -59,93 +66,179 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
     
     setLastFetchAttempt(now);
     setPositionsLoading(true);
-    try {
-      // Check if we have valid environment variables
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-      const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-      
-      if (!supabaseUrl || supabaseUrl.includes('your-project-url') || 
-          !supabaseAnonKey || supabaseAnonKey === 'your-anon-key') {
-        throw new Error('Invalid Supabase configuration');
-      }
-
-      // Add a small timeout to prevent rapid repeated requests
-      await new Promise(resolve => setTimeout(resolve, 300));
-      
-      const { data, error } = await supabase
-        .from('positions')
-        .select('*')
-        .order('title', { ascending: true });
-        
-      if (error) {
-        console.error('Error fetching positions:', error);
-        throw error;
-      } else {
-        setPositions(data || []);
-      }
-    } catch (error) {
-      console.error('Error fetching positions:', error);
-      // Use mock data when offline or if there's a connection issue
-      const mockPositions = [
+    
+    // Check network connectivity
+    if (!navigator.onLine) {
+      setConnectionState('offline');
+      setPositionsLoading(false);
+      // Provide fallback data for offline mode
+      setPositions([
         { id: '1', title: 'President', description: 'NIMELSSA President', created_at: new Date().toISOString() },
         { id: '2', title: 'Vice President', description: 'NIMELSSA Vice President', created_at: new Date().toISOString() },
         { id: '3', title: 'General Secretary', description: 'NIMELSSA General Secretary', created_at: new Date().toISOString() },
-      ];
-      
-      // Always provide mock data during connection issues,
-      // but log differently in production vs development
-      setPositions(mockPositions);
-      if (import.meta.env.DEV) {
-        console.log('Using mock position data due to connection issues');
-      } else {
-        // In production, use fallback data without re-throwing the error
-        if (!navigator.onLine) {
-          console.warn('User appears to be offline. Using fallback data.');
+      ]);
+      return;
+    }
+
+    let currentRetry = 0;
+    const fetchWithRetry = async (): Promise<void> => {
+      try {
+        setConnectionState('online');
+        
+        // Check if we have valid environment variables
+        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+        const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+        
+        if (!supabaseUrl || supabaseUrl.includes('your-project-url') || 
+            !supabaseAnonKey || supabaseAnonKey === 'your-anon-key') {
+          throw new Error('Invalid Supabase configuration');
+        }
+
+        // Add timeout to prevent hanging requests
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+
+        try {
+          const { data, error } = await supabase
+            .from('positions')
+            .select('*')
+            .order('title', { ascending: true })
+            .abortSignal(controller.signal);
+            
+          clearTimeout(timeoutId);
+          
+          if (error) {
+            console.error('Supabase error fetching positions:', error);
+            throw error;
+          } else {
+            setPositions(data || []);
+            setRetryAttempts(0); // Reset retry count on success
+          }
+        } catch (fetchError) {
+          clearTimeout(timeoutId);
+          throw fetchError;
+        }
+      } catch (error) {
+        console.error(`Error fetching positions (attempt ${currentRetry + 1}):`, error);
+        
+        if (currentRetry < MAX_RETRY_ATTEMPTS) {
+          currentRetry++;
+          setRetryAttempts(currentRetry);
+          setConnectionState('reconnecting');
+          
+          // Exponential backoff: 1s, 2s, 4s
+          const delay = Math.min(Math.pow(2, currentRetry - 1) * 1000, 5000);
+          console.log(`Retrying in ${delay}ms... (${currentRetry}/${MAX_RETRY_ATTEMPTS})`);
+          
+          await new Promise(resolve => setTimeout(resolve, delay));
+          return fetchWithRetry();
         } else {
-          console.error('Production: API error with online connection. Using fallback data.');
-          // Don't throw error to prevent infinite retry loops
+          setConnectionState('offline');
+          // Use mock data when all retries failed
+          const mockPositions = [
+            { id: '1', title: 'President', description: 'NIMELSSA President', created_at: new Date().toISOString() },
+            { id: '2', title: 'Vice President', description: 'NIMELSSA Vice President', created_at: new Date().toISOString() },
+            { id: '3', title: 'General Secretary', description: 'NIMELSSA General Secretary', created_at: new Date().toISOString() },
+          ];
+          
+          setPositions(mockPositions);
+          if (import.meta.env.DEV) {
+            console.log('Using mock position data due to connection issues');
+          } else {
+            console.error('Production: Using fallback data after max retries');
+          }
         }
       }
+    };
+
+    try {
+      await fetchWithRetry();
     } finally {
       setPositionsLoading(false);
-    }  };
+    }
+  };
   
   const fetchCandidates = async (positionId?: string) => {
     setCandidatesLoading(true);
-    try {
-      // Check environment variables
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-      if (!supabaseUrl || supabaseUrl.includes('your-project-url')) {
-        throw new Error('Invalid Supabase configuration');
-      }
-      
-      let query = supabase.from('candidates').select('*');
-      
-      if (positionId) {
-        query = query.eq('position_id', positionId);
-      }
-      
-      const { data, error } = await query.order('name', { ascending: true });
-      
-      if (error) {
-        console.error('Error fetching candidates:', error);
-        throw error;
-      } else {
-        setCandidates(data || []);
-      }
-    } catch (error) {
-      console.error('Error fetching candidates:', error);
-      // Provide mock data for offline/error scenarios
+    
+    // Check network connectivity first
+    if (!navigator.onLine) {
+      setCandidatesLoading(false);
+      // Provide mock candidates for offline mode
       const mockCandidates = [
         { id: '1', name: 'John Doe', position_id: positionId || '1', votes: 10, created_at: new Date().toISOString() },
         { id: '2', name: 'Jane Smith', position_id: positionId || '1', votes: 15, created_at: new Date().toISOString() },
       ];
       setCandidates(mockCandidates);
-      if (import.meta.env.DEV) {
-        console.log('Using mock candidate data due to connection issues');
-      } else {
-        console.error('Production: Using fallback candidate data due to API error');
+      return;
+    }
+
+    let currentRetry = 0;
+    const fetchWithRetry = async (): Promise<void> => {
+      try {
+        // Check environment variables
+        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+        if (!supabaseUrl || supabaseUrl.includes('your-project-url')) {
+          throw new Error('Invalid Supabase configuration');
+        }
+        
+        let query = supabase.from('candidates').select('*');
+        
+        if (positionId) {
+          query = query.eq('position_id', positionId);
+        }
+        
+        // Add timeout to prevent hanging requests
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 8000); // 8 second timeout
+
+        try {
+          const { data, error } = await query
+            .order('name', { ascending: true })
+            .abortSignal(controller.signal);
+          
+          clearTimeout(timeoutId);
+          
+          if (error) {
+            console.error('Supabase error fetching candidates:', error);
+            throw error;
+          } else {
+            setCandidates(data || []);
+          }
+        } catch (fetchError) {
+          clearTimeout(timeoutId);
+          throw fetchError;
+        }
+      } catch (error) {
+        console.error(`Error fetching candidates (attempt ${currentRetry + 1}):`, error);
+        
+        if (currentRetry < MAX_RETRY_ATTEMPTS) {
+          currentRetry++;
+          
+          // Exponential backoff
+          const delay = Math.min(Math.pow(2, currentRetry - 1) * 1000, 4000);
+          console.log(`Retrying candidates fetch in ${delay}ms... (${currentRetry}/${MAX_RETRY_ATTEMPTS})`);
+          
+          await new Promise(resolve => setTimeout(resolve, delay));
+          return fetchWithRetry();
+        } else {
+          // Provide mock data for offline/error scenarios after max retries
+          const mockCandidates = [
+            { id: '1', name: 'John Doe', position_id: positionId || '1', votes: 10, created_at: new Date().toISOString() },
+            { id: '2', name: 'Jane Smith', position_id: positionId || '1', votes: 15, created_at: new Date().toISOString() },
+          ];
+          setCandidates(mockCandidates);
+          if (import.meta.env.DEV) {
+            console.log('Using mock candidate data due to connection issues');
+          } else {
+            console.error('Production: Using fallback candidate data after max retries');
+          }
+        }
       }
+    };
+
+    try {
+      await fetchWithRetry();
     } finally {
       setCandidatesLoading(false);
     }
@@ -275,6 +368,8 @@ export const VotingProvider = ({ children }: { children: ReactNode }) => {
       totalAmount,
       votes,
       votesLoading,
+      connectionState,
+      retryAttempts,
       fetchPositions,
       fetchCandidates,
       fetchVotes,

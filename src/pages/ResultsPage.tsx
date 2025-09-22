@@ -5,10 +5,11 @@ import LoadingSpinner from '../components/ui/LoadingSpinner';
 import { useVoting } from '../context/VotingContext';
 
 const ResultsPage = () => {
-  const { fetchPositions, positions, positionsLoading } = useVoting();
+  const { fetchPositions, positions, positionsLoading, fetchCandidates, connectionState, retryAttempts } = useVoting();
   const [selectedPositionId, setSelectedPositionId] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   
   useEffect(() => {
     fetchPositions();
@@ -25,25 +26,53 @@ const ResultsPage = () => {
       if (!selectedPositionId) return;
       
       setLoading(true);
+      setError(null);
+      
       try {
-        const { data } = await fetch(`/api/candidates?positionId=${selectedPositionId}`).then(res => res.json());
-        setCandidates(data || []);
+        // First try to use the VotingContext candidates if available
+        await fetchCandidates(selectedPositionId);
+        
+        // If we're offline or have connection issues, show appropriate message
+        if (connectionState === 'offline') {
+          setError('You are currently offline. Showing cached data.');
+        } else if (connectionState === 'reconnecting') {
+          setError(`Reconnecting... (Attempt ${retryAttempts})`);
+        }
+        
+        // For now, we'll use the API endpoint as fallback
+        try {
+          const response = await fetch(`/api/candidates?positionId=${selectedPositionId}`);
+          if (response.ok) {
+            const { data } = await response.json();
+            setCandidates(data || []);
+            setError(null);
+          } else {
+            throw new Error(`API responded with status ${response.status}`);
+          }
+        } catch (apiError) {
+          console.error('API error fetching candidates:', apiError);
+          // Use mock data as fallback
+          setCandidates([
+            { id: '1', name: 'John Doe', votes: 145, image_url: null },
+            { id: '2', name: 'Jane Smith', votes: 120, image_url: null },
+            { id: '3', name: 'Alex Johnson', votes: 98, image_url: null },
+            { id: '4', name: 'Sarah Williams', votes: 76, image_url: null },
+          ]);
+          
+          if (connectionState === 'online') {
+            setError('Unable to load current results. Showing sample data.');
+          }
+        }
       } catch (error) {
         console.error('Error fetching candidates:', error);
-        // Mock data for demo
-        setCandidates([
-          { id: '1', name: 'John Doe', votes: 145, image_url: null },
-          { id: '2', name: 'Jane Smith', votes: 120, image_url: null },
-          { id: '3', name: 'Alex Johnson', votes: 98, image_url: null },
-          { id: '4', name: 'Sarah Williams', votes: 76, image_url: null },
-        ]);
+        setError('Failed to load candidates. Please try again.');
       } finally {
         setLoading(false);
       }
     };
     
     fetchCandidatesForPosition();
-  }, [selectedPositionId]);
+  }, [selectedPositionId, fetchCandidates, connectionState, retryAttempts]);
   
   const handlePositionChange = (positionId: string) => {
     setSelectedPositionId(positionId);
@@ -53,7 +82,11 @@ const ResultsPage = () => {
   const maxVotes = Math.max(...candidates.map(c => c.votes), 1);
   
   const selectedPosition = positions.find(p => p.id === selectedPositionId);
-    if (positionsLoading) {
+  
+  // Show connection status if there are issues
+  const showConnectionStatus = connectionState !== 'online' || error;
+  
+  if (positionsLoading) {
     return (
       <div className="flex justify-center items-center min-h-[60vh]">
         <LoadingSpinner 
@@ -77,6 +110,27 @@ const ResultsPage = () => {
         <p className="text-gray-600 mt-2">
           View the current standings for each position or award category.
         </p>
+        
+        {/* Connection Status Banner */}
+        {showConnectionStatus && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className={`mt-4 p-3 rounded-md text-sm ${
+              connectionState === 'offline' 
+                ? 'bg-yellow-100 text-yellow-800 border border-yellow-200'
+                : connectionState === 'reconnecting'
+                ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                : error
+                ? 'bg-orange-100 text-orange-800 border border-orange-200'
+                : ''
+            }`}
+          >
+            {connectionState === 'offline' && '🔌 You are offline. Showing cached results.'}
+            {connectionState === 'reconnecting' && `🔄 Reconnecting... (Attempt ${retryAttempts})`}
+            {error && connectionState === 'online' && `⚠️ ${error}`}
+          </motion.div>
+        )}
       </motion.div>
       
       {positions.length === 0 ? (
